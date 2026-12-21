@@ -59,6 +59,7 @@ export function WebsiteProvider({ children }) {
         setStore({ ...data, inspirations: data.inspirations || [] })
         setError('')
       }
+      return data
     } catch (e) {
       if (current === generation.current) setError(e.message)
       throw e

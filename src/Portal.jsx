@@ -1,3 +1,4 @@
+import { CakeMenuManager } from './CakeMenu'
 import { useEffect, useRef, useState } from 'react'
 import { assetUrl } from './assets'
 import { api, mediaUrl } from './api'
@@ -68,7 +69,7 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
     'Overview',
     'Orders',
     'Cake requests',
-    ...(admin ? ['Products', 'Cake inspiration'] : []),
+    ...(admin ? ['Products', 'Cake inspiration', 'Cake form settings'] : []),
     'Collections',
     'Enquiries',
     'Feedback',
@@ -356,6 +357,14 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
               ))}
             </section>
           )}
+          {admin && tab === 'Cake form settings' && store.cakeMenu && (
+            <CakeMenuManager
+              initialMenu={store.cakeMenu}
+              act={act}
+              notify={notify}
+              refresh={refresh}
+            />
+          )}
           {tab === 'Collections' && (
             <>
               <section className="panel">
@@ -635,7 +644,9 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
                   {request.name} · {request.owner} · {request.phone}
                 </p>
                 <p>
-                  {request.size} · {request.flavour} · {request.filling}
+                  {[request.size, request.flavour, request.filling]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
                 <p>
                   Collection: {request.date} at {request.time}
