@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { addDays, today, slots } from '../../src/rules.js'
 
-test('browser product management, customer checkout, proof submission and Admin verification', async ({
+test('browser product management, saved gateway checkout and order progression', async ({
   browser,
   baseURL,
 }) => {
@@ -108,25 +108,43 @@ test('browser product management, customer checkout, proof submission and Admin 
     await customer
       .getByLabel('Collection time', { exact: true })
       .selectOption('10:00')
-    await customer.getByRole('button', { name: /Place order/ }).click()
-    await expect(customer.getByRole('heading', { name: /^KSK-/ })).toBeVisible()
-    await customer.getByText('Submit EFT proof', { exact: true }).click()
-    await customer
-      .getByLabel('Bank payment reference')
-      .fill(`BROWSER-${suffix}`)
-    await customer
-      .getByLabel('EFT proof (PDF/JPG/PNG/WebP, up to 5 MB)')
-      .setInputFiles({
-        name: 'proof.pdf',
-        mimeType: 'application/pdf',
-        buffer: Buffer.from('%PDF-1.4\n1 0 obj<</Type /Catalog>>endobj\n%%EOF'),
-      })
-    await customer
-      .getByRole('button', { name: 'Submit proof', exact: true })
-      .click()
+    await customer.getByRole('button', { name: /Continue to payment/ }).click()
     await expect(
-      customer.getByText('Payment awaiting verification.', { exact: true }),
+      customer.getByRole('heading', { name: 'Your order is saved' }),
     ).toBeVisible()
+    await expect(customer.getByText('Submit EFT proof')).toHaveCount(0)
+    const savedOrders = await (
+      await customerContext.request.get('/api/website')
+    ).json()
+    const savedOrder = savedOrders.orders.find(
+      (o) => o.name === `Browser Buyer ${suffix}`,
+    )
+    // Arrange historical payment data through the explicit test-only legacy fixture API.
+    const proof = await customerContext.request.post(
+      `/api/website/orders/${savedOrder.id}/proof`,
+      {
+        multipart: {
+          reference: `BROWSER-${suffix}`,
+          file: {
+            name: 'proof.pdf',
+            mimeType: 'application/pdf',
+            buffer: Buffer.from('%PDF-1.4 historical fixture'),
+          },
+        },
+      },
+    )
+    expect(proof.status()).toBe(204)
+    const pending = (
+      await (await adminContext.request.get('/api/website')).json()
+    ).orders.find((o) => o.id === savedOrder.id).payments[0]
+    expect(
+      (
+        await adminContext.request.patch(
+          `/api/website/payments/${pending.id}/verify`,
+          { data: { status: 'Verified' } },
+        )
+      ).status(),
+    ).toBe(204)
     await admin.getByRole('button', { name: 'Orders', exact: true }).click()
     await admin
       .getByRole('button', { name: 'Refresh records', exact: true })
@@ -139,9 +157,6 @@ test('browser product management, customer checkout, proof submission and Admin 
     await editor
       .getByRole('button', { name: 'Approve collection time', exact: true })
       .click()
-    await editor
-      .getByRole('button', { name: 'Verify payment', exact: true })
-      .click()
     await expect(editor.getByText('Fully paid', { exact: true })).toBeVisible()
     for (const status of [
       'Confirmed',
@@ -151,6 +166,7 @@ test('browser product management, customer checkout, proof submission and Admin 
     ]) {
       await editor.getByRole('button', { name: status, exact: true }).click()
     }
+    await customer.goto('/#tracking')
     await customer.reload()
     await expect(
       customer.locator('.order-card > .page-heading .badge'),

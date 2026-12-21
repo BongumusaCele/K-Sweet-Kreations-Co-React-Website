@@ -172,8 +172,15 @@ test('other independently created records refresh on navigation and periodic syn
           size: '20 cm',
           flavour: 'Vanilla',
           filling: 'Buttercream',
+          comments: 'Blue buttercream flowers for a birthday cake.',
+          file: {
+            name: 'inspiration.jpg',
+            mimeType: 'image/jpeg',
+            buffer: Buffer.from([255, 216, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+          },
         },
       }),
+      200,
     )
     await page
       .getByRole('button', { name: 'Cake requests', exact: true })
@@ -221,6 +228,7 @@ test('other independently created records refresh on navigation and periodic syn
           items: [{ id: product.id, quantity: 1 }],
         },
       }),
+      200,
     )
     await page.clock.fastForward(31000)
     const row = page.getByRole('row').filter({ hasText: `Order ${suffix}` })

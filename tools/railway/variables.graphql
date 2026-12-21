@@ -1,0 +1,3 @@
+mutation ConfigureVariables($input: VariableCollectionUpsertInput!) {
+  variableCollectionUpsert(input: $input)
+}

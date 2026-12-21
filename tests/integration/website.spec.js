@@ -112,6 +112,7 @@ test('Admin confirms product deletion; other roles cannot delete; historical ord
     }
     await successful(
       await customer.post('/api/website/orders', { data: details }),
+      200,
     )
     const order = (await snapshot(customer)).orders[0]
     const page = await adminContext.newPage()
@@ -218,9 +219,11 @@ test('real HTTP standard order, private proof, permissions, payment and handover
     )
     await successful(
       await customer.post('/api/website/orders', { data: details }),
+      200,
     )
     await successful(
       await customer.post('/api/website/orders', { data: details }),
+      200,
     )
     expect((await snapshot(customer)).orders).toHaveLength(1)
     let order = (await snapshot(customer)).orders[0]
@@ -361,6 +364,7 @@ test('custom quotation creates one order; deposit does not allow unpaid handover
           file: { name: 'idea.png', mimeType: 'image/png', buffer: png },
         },
       }),
+      200,
     )
     const request = (await snapshot(customer)).requests[0]
     await successful(
@@ -598,6 +602,8 @@ test('Staff permissions, public feedback moderation, blocked collection and orig
           size: '20 cm',
           flavour: 'Vanilla',
           filling: 'Buttercream',
+          comments: 'Birthday cake with blue flowers.',
+          file: { name: 'inspiration.png', mimeType: 'image/png', buffer: png },
         },
       }),
       400,
