@@ -244,8 +244,10 @@ export default function App() {
             </div>
             <div className="hero-photo">
               <img
-                src={assetUrl('/images/chocolate.jpg')}
-                alt="Chocolate celebration cake with rich frosting"
+                src={assetUrl('/images/home-baby-cake.jpg')}
+                alt="Ivory Oh Baby cake with gold lettering and cream, tan and gold balloon decorations"
+                width="1448"
+                height="1086"
               />
               <div className="photo-note">
                 ♡{' '}
@@ -267,8 +269,10 @@ export default function App() {
           </section>
           <section className="custom-section">
             <img
-              src={assetUrl('/images/celebration.jpg')}
-              alt="A carefully decorated celebration cake"
+              src={assetUrl('/images/home-birthday-cake.jpg')}
+              alt="Navy birthday cake with detailed piping, gold lettering and a monochrome photo wrap"
+              width="1448"
+              height="1086"
               loading="lazy"
             />
             <div>
