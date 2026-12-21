@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { assetUrl } from './assets'
-import { mediaUrl } from './api'
+import { api, mediaUrl } from './api'
 import { useWebsite } from './useWebsite'
 import { AsyncForm, Action } from './Forms'
 import { Badge, Field, Empty } from './Customer'
+import { Logo } from './Branding'
 import { ReviewModeration } from './Content'
+import { InspirationManager } from './Inspiration'
 import { money } from './data'
 import {
   canTransition,
@@ -66,7 +68,7 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
     'Overview',
     'Orders',
     'Cake requests',
-    ...(admin ? ['Products'] : []),
+    ...(admin ? ['Products', 'Cake inspiration'] : []),
     'Collections',
     'Enquiries',
     'Feedback',
@@ -106,8 +108,11 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
       >
         <div className="portal-sidebar-top">
           <div className="portal-brand">
-            <span>K Sweet</span>
-            <small>KREATIONS CO</small>
+            <Logo decorative />
+            <div>
+              <span>K Sweet</span>
+              <small>KREATIONS CO</small>
+            </div>
           </div>
           <button
             className="portal-menu-toggle"
@@ -219,11 +224,12 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
                     ).length,
                   ],
                   [
-                    'EFT proofs pending',
-                    store.orders
-                      .flatMap((o) => o.payments)
-                      .filter((p) => p.status === 'Awaiting verification')
-                      .length,
+                    'Unpaid orders',
+                    store.orders.filter(
+                      (o) =>
+                        o.paid < o.total &&
+                        !['Cancelled', 'Collected'].includes(o.status),
+                    ).length,
                   ],
                   [
                     'Verified payments',
@@ -439,6 +445,7 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
             </section>
           )}
           {tab === 'Feedback' && <ReviewModeration admin={admin} />}
+          {tab === 'Cake inspiration' && admin && <InspirationManager />}
           {tab === 'Customers' && admin && (
             <section className="panel">
               <h2>Registered customers ({store.customers.length})</h2>
@@ -779,8 +786,13 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
                   </Action>
                 ))}
               </div>
-              <h3 className="spaced-heading">Payment proofs</h3>
-              {!order.payments.length && <p>No proof submitted yet.</p>}
+              <h3 className="spaced-heading">Payments</h3>
+              {!order.payments.length && (
+                <p>
+                  No confirmed payment yet. The customer can pay from their
+                  saved order.
+                </p>
+              )}
               {order.payments.map((p) => (
                 <div className="payment-row" key={p.id}>
                   <div>
@@ -788,47 +800,13 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
                       {money(p.amount)} · {p.reference}
                     </strong>
                     <Badge text={p.status} />
-                    {p.proofUrl && (
-                      <a
-                        href={mediaUrl(p.proofUrl)}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        View payment proof
-                      </a>
-                    )}
                   </div>
-                  {admin && p.status === 'Awaiting verification' && (
-                    <>
-                      <Action
-                        className="button dark"
-                        onClick={() =>
-                          act(
-                            `payments/${p.id}/verify`,
-                            { status: 'Verified' },
-                            'PATCH',
-                          )
-                        }
-                      >
-                        Verify payment
-                      </Action>
-                      <Action
-                        className="text-button"
-                        onClick={() =>
-                          act(
-                            `payments/${p.id}/verify`,
-                            { status: 'Rejected' },
-                            'PATCH',
-                          )
-                        }
-                      >
-                        Reject proof
-                      </Action>
-                    </>
-                  )}
                 </div>
               ))}
-              {!admin && <p>Admin verifies payments.</p>}
+              <p>
+                Online payments are confirmed automatically by the payment
+                provider.
+              </p>
               {order.cancelRequested && (
                 <div className="soft-note">
                   Cancellation requested. Refunds are handled manually.
@@ -836,13 +814,23 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
                     !['Cancelled', 'Collected'].includes(order.status) && (
                       <Action
                         className="text-button"
-                        onClick={() =>
-                          act(
+                        onClick={async () => {
+                          if (
+                            ['Creating', 'Pending', 'Uncertain'].includes(
+                              order.stitch?.state,
+                            )
+                          ) {
+                            await api(
+                              `/stitch/team/orders/${order.id}/cancel`,
+                              { method: 'POST' },
+                            )
+                          }
+                          await act(
                             `orders/${order.id}/status`,
                             { status: 'Cancelled' },
                             'PATCH',
                           )
-                        }
+                        }}
                       >
                         Approve cancellation
                       </Action>
@@ -919,7 +907,7 @@ function ProductEditor({ product, onSaved }) {
           />
           <label className="field">
             <span>Category</span>
-            <select name="category" defaultValue={product.category}>
+            <select name="category" defaultValue={product.category} required>
               <option>Cakes</option>
               <option>Cupcakes</option>
               <option>Desserts</option>
@@ -954,6 +942,7 @@ function ProductEditor({ product, onSaved }) {
           name="file"
           type="file"
           accept="image/jpeg,image/png,image/webp"
+          required={!product.id}
         />
         <p>
           {product.id

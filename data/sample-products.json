@@ -1,0 +1,42 @@
+﻿[
+  {
+    "name": "Sample Chocolate Fudge Cake",
+    "category": "Cakes",
+    "price": 450,
+    "size": "20 cm",
+    "servings": "10–12",
+    "image": "/images/chocolate.jpg",
+    "active": true,
+    "description": "Sample product for sandbox testing. Rich chocolate sponge with chocolate buttercream and a chocolate drip finish."
+  },
+  {
+    "name": "Sample Berry Celebration Cake",
+    "category": "Cakes",
+    "price": 680,
+    "size": "Two-tier celebration cake",
+    "servings": "18–20",
+    "image": "/images/celebration.jpg",
+    "active": true,
+    "description": "Sample product for sandbox testing. A vanilla celebration cake with berry filling, buttercream and fresh berry decoration."
+  },
+  {
+    "name": "Sample Vanilla Cupcakes",
+    "category": "Cupcakes",
+    "price": 180,
+    "size": "Box of 6",
+    "servings": "6",
+    "image": "/images/cupcakes.jpg",
+    "active": true,
+    "description": "Sample product for sandbox testing. Six vanilla cupcakes topped with softly piped buttercream."
+  },
+  {
+    "name": "Sample Berry Tart",
+    "category": "Desserts",
+    "price": 220,
+    "size": "18 cm tart",
+    "servings": "6–8",
+    "image": "/images/berry.jpg",
+    "active": true,
+    "description": "Sample product for sandbox testing. A buttery pastry tart with a mixed berry filling and lattice finish."
+  }
+]

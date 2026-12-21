@@ -4,6 +4,7 @@ import { WebsiteContext } from './useWebsite'
 
 const empty = () => ({
   products: [],
+  inspirations: [],
   customers: [],
   staff: [],
   orders: [],
@@ -55,7 +56,7 @@ export function WebsiteProvider({ children }) {
         )
       }
       if (current === generation.current) {
-        setStore(data)
+        setStore({ ...data, inspirations: data.inspirations || [] })
         setError('')
       }
     } catch (e) {
@@ -180,7 +181,31 @@ export function WebsiteProvider({ children }) {
     await refreshAfterSave()
   }
   async function act(path, body, method = 'POST') {
-    await api(`/website/${path}`, { method, body })
+    const result = await api(`/website/${path}`, { method, body })
+    await refreshAfterSave()
+    return result
+  }
+  // Guests reach their order or quote request with its tracking code. The code travels in a
+  // header rather than the URL, and nothing about it is kept in browser storage.
+  const track = useCallback(
+    (code) =>
+      api('/website/guest', {
+        headers: { 'X-Tracking-Code': code },
+        quietUnauthorized: true,
+      }),
+    [],
+  )
+  function guestAct(code, path, body, method = 'POST') {
+    return api(`/website/guest/${path}`, {
+      method,
+      body,
+      headers: { 'X-Tracking-Code': code },
+      quietUnauthorized: true,
+    })
+  }
+  // Adds the guest order(s) behind a tracking code to the signed-in Customer's account.
+  async function claim(code) {
+    await api('/website/claim', { method: 'POST', body: { code } })
     await refreshAfterSave()
   }
   return (
@@ -196,6 +221,9 @@ export function WebsiteProvider({ children }) {
         saveProfile,
         createStaff,
         act,
+        track,
+        guestAct,
+        claim,
       }}
     >
       {children}
