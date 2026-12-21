@@ -1,3 +1,4 @@
+import cakeMenu from '../data/cake-menu.json' with { type: 'json' }
 export const catalogue = [
   {
     id: 1,
@@ -24,6 +25,7 @@ export const catalogue = [
 ]
 export const publicData = () => ({
   products: catalogue,
+  cakeMenu,
   customers: [],
   staff: [],
   orders: [],

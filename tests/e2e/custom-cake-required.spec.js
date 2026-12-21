@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { mockPublic } from '../fixtures.js'
 import { addDays, today, slots } from '../../src/rules.js'
 
-test('custom quote requires every detail, a photo and meaningful design notes', async ({
+test('custom quote requires contact, size, collection and design but flavours are optional', async ({
   page,
 }) => {
   await mockPublic(page)
@@ -24,7 +24,9 @@ test('custom quote requires every detail, a photo and meaningful design notes', 
     ),
   ).toBeVisible()
   for (const field of await form
-    .locator('input:not([type="file"]),select,textarea')
+    .locator(
+      'input[required]:not([type="file"]),select[required],textarea[required]',
+    )
     .all()) {
     await expect(field).toHaveAttribute('required', '')
     await expect(
@@ -41,12 +43,14 @@ test('custom quote requires every detail, a photo and meaningful design notes', 
   await page
     .getByRole('combobox', { name: 'Cake size', exact: true })
     .selectOption({ index: 1 })
-  await page
-    .getByRole('combobox', { name: 'Flavour', exact: true })
-    .selectOption('Vanilla')
-  await page
-    .getByRole('combobox', { name: 'Filling', exact: true })
-    .selectOption('Berry')
+  for (const name of ['Classic flavours', 'Elevated flavours']) {
+    const field = page.getByRole('combobox', { name, exact: true })
+    await expect(field).not.toHaveAttribute('required')
+    await expect(field.locator('xpath=ancestor::label')).not.toContainText('*')
+  }
+  await expect(
+    page.getByRole('combobox', { name: 'Filling', exact: true }),
+  ).toHaveCount(0)
   let date = addDays(today(), 10)
   while (!slots(date).length) date = addDays(date, 1)
   await page.getByLabel('Preferred collection date', { exact: true }).fill(date)

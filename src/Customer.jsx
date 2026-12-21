@@ -1,3 +1,4 @@
+import { CakeChoices } from './CakeMenu'
 import { useEffect, useId, useRef, useState } from 'react'
 import { assetUrl } from './assets'
 import { money } from './data'
@@ -607,6 +608,10 @@ export function Builder({
   const [submissionId] = useState(() => crypto.randomUUID())
   const [date, setDate] = useState(''),
     [time, setTime] = useState('')
+  if (!store.cakeMenu)
+    return (
+      <Empty title="Cake menu unavailable. Please refresh and try again." />
+    )
   if (user && user.role !== 'Customer')
     return <Empty title="Please use a customer account to request a cake" />
   return (
@@ -691,80 +696,7 @@ export function Builder({
             markRequired
           />
         </div>
-        <label className="field">
-          <span>
-            Cake size{' '}
-            <span className="required-mark" aria-hidden="true">
-              *
-            </span>
-          </span>
-          <select
-            name="size"
-            aria-label="Cake size"
-            required
-            defaultValue={inspiration?.size || ''}
-          >
-            {inspiration?.size && <option>{inspiration.size}</option>}
-            <option value="">Choose size</option>
-            <option>15 cm · 8–10 servings</option>
-            <option>20 cm · 12–16 servings</option>
-            <option>25 cm · 20–24 servings</option>
-          </select>
-        </label>
-        <div className="form-row">
-          <label className="field">
-            <span>
-              Flavour{' '}
-              <span className="required-mark" aria-hidden="true">
-                *
-              </span>
-            </span>
-            <select
-              name="flavour"
-              aria-label="Flavour"
-              required
-              defaultValue={inspiration?.flavour || ''}
-            >
-              <option value="">Choose flavour</option>
-              {inspiration?.flavour &&
-                !['Vanilla', 'Chocolate', 'Red velvet'].includes(
-                  inspiration.flavour,
-                ) && <option>{inspiration.flavour}</option>}
-              <option>Vanilla</option>
-              <option>Chocolate</option>
-              <option>Red velvet</option>
-            </select>
-          </label>
-          <label className="field">
-            <span>
-              Filling{' '}
-              <span className="required-mark" aria-hidden="true">
-                *
-              </span>
-            </span>
-            <select
-              name="filling"
-              aria-label="Filling"
-              required
-              defaultValue={inspiration?.filling || ''}
-            >
-              <option value="">Choose filling</option>
-              {inspiration?.filling &&
-                ![
-                  'Vanilla buttercream',
-                  'Chocolate ganache',
-                  'Berry',
-                  'Discuss with bakery',
-                ].includes(inspiration.filling) && (
-                  <option>{inspiration.filling}</option>
-                )}
-              <option>Vanilla buttercream</option>
-              <option>Chocolate ganache</option>
-              <option>Berry</option>
-              <option>Discuss with bakery</option>
-            </select>
-          </label>
-        </div>
+        <CakeChoices menu={store.cakeMenu} inspiration={inspiration} />
         <CollectionFields
           custom
           {...{ date, setDate, time, setTime }}
@@ -882,9 +814,7 @@ function QuoteList({ requests, respond, notify, go, trackingCode }) {
         <article className="quote-row" key={q.id}>
           <div>
             <strong>Request {q.id}</strong>
-            <p>
-              {q.size} · {q.flavour} · {q.filling}
-            </p>
+            <p>{[q.size, q.flavour, q.filling].filter(Boolean).join(' · ')}</p>
             <small>
               {q.date} at {q.time}
             </small>
