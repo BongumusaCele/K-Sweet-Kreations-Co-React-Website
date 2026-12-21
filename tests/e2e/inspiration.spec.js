@@ -35,14 +35,14 @@ test('previous cake details lead to an editable, referenced guest quote', async 
     page.getByRole('combobox', { name: 'Cake size', exact: true }),
   ).toHaveValue('20 cm')
   await expect(
-    page.getByRole('combobox', { name: 'Flavour', exact: true }),
+    page.getByRole('combobox', { name: 'Classic flavours', exact: true }),
   ).toHaveValue('Chocolate')
   await expect(
     page.getByRole('combobox', { name: 'Filling', exact: true }),
-  ).toHaveValue('Berry')
+  ).toHaveCount(0)
   await page
-    .getByRole('combobox', { name: 'Flavour', exact: true })
-    .selectOption('Vanilla')
+    .getByRole('combobox', { name: 'Classic flavours', exact: true })
+    .selectOption('Vanilla & vanilla buttercream')
   await expect(
     page.getByLabel('Design, cake message and special instructions'),
   ).toHaveValue(cake.description)

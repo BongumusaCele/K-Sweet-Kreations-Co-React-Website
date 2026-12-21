@@ -94,3 +94,13 @@ Keep production SQL Server, signing keys and uploaded media outside disposable b
 Brevo transactional email for customers and the bakery uses a persistent backend outbox committed with order/payment changes. Sending is disabled until its sender, backend API key, business inbox and website URL are configured. Apply `BrevoEmailOutbox` before enabling it. See [email setup and delivery behaviour](brevo-email.md). No dashboard or WhatsApp notifications were added.
 
 Public payment-provider callbacks, password-recovery email, staff MFA, quantitative slot capacity and bakery-approved content still require launch configuration/development. No automatic refund or delivery workflow is implemented.
+
+## Editable custom cake menu
+
+GET /api/website includes cakeMenu for all visitors. Its initial menu is transcribed from the owner's December 2026 menu: nine size/package choices, four classic flavour combinations and seven elevated combinations. data/cake-menu.json is the browser test fixture; the API embeds its initial menu in Data/cake-menu-defaults.json. Saved settings always take precedence over these defaults.
+
+Only Admin can PUT /api/website/cake-menu. Send revision, sizes (name, nullable startingPrice, servings, note), classicFlavours, elevatedFlavours, elevatedNote and pricingNote. The server returns the saved menu with a new revision. Stale revisions return 409. There must be 1-50 uniquely named sizes and up to 50 unique flavours per group, with no flavour duplicated across groups. Names, prices, lengths and notes are validated by the API as well as the form.
+
+Apply the additive CakeMenuSettings migration for the correct provider before releasing. SQL Server uses EditableCakeMenuSqlServer; PostgreSQL uses EditableCakeMenu. The table stores one versioned menu and does not rewrite existing requests, orders, quotations or prices. SQL Server schema generation has its own design factory so developer settings cannot accidentally select PostgreSQL.
+
+The customer form has two optional flavour lists sharing a single selection. New quote requests may omit both flavour and filling; an unspecified flavour is stored as To be discussed. The separate filling control is removed. The API still accepts optional filling from older clients and retains historical filling details. Menu prices are guidance only: final pricing remains a manually reviewed quotation.
