@@ -34,6 +34,12 @@ export const publicData = () => ({
   notifications: [],
 })
 export async function mockPublic(page) {
+  await page.route('**/api/stitch/availability', (route) =>
+    route.fulfill({ json: { enabled: false, testMode: true } }),
+  )
+  await page.route('**/api/stitch/return-context**', (route) =>
+    route.fulfill({ json: { choices: [] } }),
+  )
   await page.route('**/api/Auth/me', (route) =>
     route.fulfill({ status: 401, json: { message: 'Please sign in.' } }),
   )

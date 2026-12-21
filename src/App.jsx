@@ -11,29 +11,58 @@ import {
   Orders,
   Contact,
   Empty,
+  Track,
 } from './Customer'
 import Portal from './Portal'
 import Dialog from './Dialog'
 import { Gallery, About, Reviews } from './Content'
+import { InspirationGallery } from './Inspiration'
+import PaymentPage, { PaymentReturn } from './PaymentPage'
+import { paymentPath } from './paymentClient'
 import './App.css'
+import { Logo, SocialLinks } from './Branding'
+import Policies from './Policies'
+import TestStoreNotice from './TestStoreNotice'
 const year = new Date().getFullYear()
 
 export default function App() {
-  const { store, user, loading, error, refresh, logout } = useWebsite()
+  const { store, user, loading, error, refresh, logout, claim } = useWebsite()
   const [workspace, setWorkspace] = useState(true)
   const role = user?.role || 'Customer'
   const products = store.products.filter((p) => p.active)
   const [pending, setPending] = useState('')
-  const [page, setPage] = useState(location.hash.slice(1) || 'home'),
+  const [page, setPage] = useState(
+      location.hash.slice(1).split('?')[0] ||
+        (location.pathname.endsWith('/payment-return')
+          ? 'payment-return'
+          : 'home'),
+    ),
     [category, setCategory] = useState('All'),
     [search, setSearch] = useState(''),
     [sort, setSort] = useState('featured'),
     [selected, setSelected] = useState(null),
     [cart, setCart] = useState([]),
     [notice, setNotice] = useState('')
+  // The guest order just placed, so its tracking page can say thank you.
+  const [placed, setPlaced] = useState(null)
+  const [inspiration, setInspiration] = useState(null)
+  // A tracking code to add to the account the guest is about to sign in to or create.
+  const [pendingClaim, setPendingClaim] = useState('')
+  // #track/CODE is the guest's private link to one order or quote request.
+  const view = page.startsWith('track/')
+    ? 'track'
+    : page.startsWith('pay/')
+      ? 'pay'
+      : page
+  const paymentParts = view === 'pay' ? page.split('/') : []
+  const paymentCode =
+    paymentParts[2] && paymentParts[2] !== 'account'
+      ? decodeURIComponent(paymentParts[2])
+      : undefined
+  const trackCode = view === 'track' ? decodeURIComponent(page.slice(6)) : ''
   useEffect(() => {
     const change = () => {
-      setPage(location.hash.slice(1) || 'home')
+      setPage(location.hash.slice(1).split('?')[0] || 'home')
       setSelected(null)
       window.scrollTo(0, 0)
     }
@@ -49,6 +78,30 @@ export default function App() {
   function requireAccount(p) {
     setPending(p)
     go('account')
+  }
+  function guestPlaced(result) {
+    setPlaced(result)
+    go(
+      result.kind === 'order'
+        ? paymentPath(result.id, result.trackingCode)
+        : `track/${result.trackingCode}`,
+    )
+  }
+  function linkLater(code) {
+    setPendingClaim(code)
+    requireAccount('tracking')
+  }
+  // Runs after sign-in or registration; its message is added to the welcome notice.
+  async function claimPending() {
+    if (!pendingClaim) return ''
+    try {
+      await claim(pendingClaim)
+      return 'Your guest order has been added to your account.'
+    } catch (e) {
+      return `Your guest order could not be added: ${e.message}`
+    } finally {
+      setPendingClaim('')
+    }
   }
   function add(p) {
     setCart((items) =>
@@ -104,6 +157,7 @@ export default function App() {
   if (user && role !== 'Customer' && workspace)
     return (
       <>
+        <TestStoreNotice enabled={store.testMode} />
         <Portal
           store={store}
           role={role}
@@ -148,6 +202,7 @@ export default function App() {
         Made with love. Collected with a smile.{' '}
         <span>Collection only · Lenasia South</span>
       </div>
+      <TestStoreNotice enabled={store.testMode} />
       <SiteHeader page={page} go={go} count={count} />
       {notice && (
         <div className="notice" role="status">
@@ -299,9 +354,28 @@ export default function App() {
           <p className="eyebrow">A SLICE OF HAPPINESS</p>
           <h1>Our cakes & sweet treats</h1>
           <p className="muted">
-            Discover a little something for every celebration. Preview products
-            and prices.
+            Discover a little something for every celebration. Browse our
+            ready-to-order cakes and sweet treats.
           </p>
+          <aside
+            className="shop-showcase-note"
+            aria-label="Cake prices and custom requests"
+          >
+            <div>
+              <strong>A little inspiration for your next celebration</strong>
+              <p>
+                Explore previously made custom cakes and the prices paid in our
+                Cake Inspiration gallery.
+              </p>
+              <p>
+                Want a different flavour or design? Build your cake and request
+                a personal quote from our bakery.
+              </p>
+            </div>
+            <a className="button dark" href="#inspiration">
+              Explore cake inspiration
+            </a>
+          </aside>
           <div className="shop-toolbar">
             <div className="tabs">
               {['All', 'Cakes', 'Cupcakes', 'Desserts'].map((c) => (
@@ -356,56 +430,97 @@ export default function App() {
       )}
       {!['home', 'shop'].includes(page) && (
         <main className="section page-section">
-          <Breadcrumb page={page} go={() => go('home')} />
+          <Breadcrumb
+            page={
+              view === 'pay' || view === 'payment-return'
+                ? 'Payment'
+                : view === 'policies'
+                  ? 'Ordering policies'
+                  : view === 'ordering-information'
+                    ? 'Custom cake ordering information'
+                    : view
+            }
+            go={() => go('home')}
+          />
           {page === 'cart' && (
-            <Cart
-              cart={cart}
-              setCart={setCart}
-              store={store}
-              go={go}
-              user={user}
-              requireAccount={requireAccount}
-            />
+            <Cart cart={cart} setCart={setCart} store={store} go={go} />
           )}
           {page === 'account' && (
-            <Account user={user} go={go} pending={pending} notify={setNotice} />
-          )}
-          {['builder', 'checkout', 'tracking'].includes(page) && !user && (
-            <Empty
-              title="Your sweet space starts here"
-              text="Sign in to request a quote, place an order and keep track of your celebrations."
-              action={() => requireAccount(page)}
-              label="Sign in or create an account"
+            <Account
+              user={user}
+              go={go}
+              pending={pending}
+              notify={setNotice}
+              onSignedIn={claimPending}
             />
           )}
-          {page === 'builder' && user && (
+          {page === 'builder' && (
             <>
               <h1>Your cake. Your celebration.</h1>
               <p className="muted">
                 Keep it simple. Share your idea and we’ll prepare a personal
                 quotation.
               </p>
-              <Builder store={store} user={user} go={go} notify={setNotice} />
+              <Builder
+                key={inspiration?.id || 'new'}
+                inspiration={inspiration}
+                onClearInspiration={() => setInspiration(null)}
+                go={go}
+                notify={setNotice}
+                onPlaced={guestPlaced}
+                signIn={() => requireAccount('builder')}
+              />
             </>
           )}
-          {page === 'checkout' && user && (
+          {page === 'checkout' && (
             <>
               <h1>A little closer to something sweet</h1>
               <Checkout
                 cart={cart}
                 setCart={setCart}
-                store={store}
-                user={user}
                 go={go}
                 notify={setNotice}
+                onPlaced={guestPlaced}
+                signIn={() => requireAccount('checkout')}
               />
             </>
           )}
           {page === 'tracking' && user && (
-            <Orders store={store} user={user} notify={setNotice} />
+            <Orders store={store} user={user} notify={setNotice} go={go} />
+          )}
+          {view === 'pay' && (
+            <PaymentPage
+              key={page}
+              orderId={Number(paymentParts[1])}
+              trackingCode={paymentCode}
+              mode={paymentParts[3] || 'return'}
+              go={go}
+            />
+          )}
+          {page === 'payment-return' && <PaymentReturn go={go} />}
+          {((page === 'tracking' && !user) || view === 'track') && (
+            <Track
+              key={trackCode}
+              initialCode={trackCode}
+              placed={placed?.trackingCode === trackCode ? placed : null}
+              go={go}
+              notify={setNotice}
+              signIn={() => requireAccount('tracking')}
+              linkLater={linkLater}
+            />
           )}
           {page === 'gallery' && <Gallery />}
+          {page === 'inspiration' && (
+            <InspirationGallery
+              onSimilar={(cake) => {
+                setInspiration(cake)
+                go('builder')
+              }}
+            />
+          )}
           {page === 'about' && <About go={go} />}
+          {page === 'policies' && <Policies />}
+          {page === 'ordering-information' && <Policies custom />}
           {page === 'reviews' && (
             <Reviews
               store={store}
@@ -423,11 +538,17 @@ export default function App() {
             'builder',
             'checkout',
             'tracking',
+            'pay',
+            'payment-return',
+            'track',
             'contact',
             'gallery',
+            'inspiration',
             'about',
             'reviews',
-          ].includes(page) && (
+            'policies',
+            'ordering-information',
+          ].includes(view) && (
             <Empty
               title="This page isn’t here"
               action={() => go('home')}
@@ -445,6 +566,7 @@ export default function App() {
               <br />
               one celebration at a time.
             </p>
+            <SocialLinks />
           </div>
           <div>
             <h3>Explore</h3>
@@ -453,6 +575,7 @@ export default function App() {
               ['builder', 'Custom cakes'],
               ['about', 'About our bakery'],
               ['gallery', 'Gallery'],
+              ['inspiration', 'Cake inspiration'],
               ['reviews', 'Customer feedback'],
             ].map(([key, label]) => (
               <button key={label} onClick={() => go(key)}>
@@ -463,8 +586,15 @@ export default function App() {
           <div>
             <h3>A little help</h3>
             <button onClick={() => go('tracking')}>My orders</button>
+            <button onClick={() => go('track')}>Track an order</button>
             <button onClick={() => go('contact')}>Contact us</button>
             <button onClick={() => go('account')}>My account</button>
+            <a className="footer-policy-link" href="#policies">
+              Ordering policies & terms
+            </a>
+            <a className="footer-policy-link" href="#ordering-information">
+              Custom cake ordering information
+            </a>
           </div>
           <div>
             <h3>Come collect a little joy</h3>
@@ -520,9 +650,16 @@ export default function App() {
 }
 export function Brand({ onClick }) {
   return (
-    <button className="brand" onClick={onClick}>
-      <span>K Sweet</span>
-      <small>KREATIONS CO</small>
+    <button
+      className="brand"
+      onClick={onClick}
+      aria-label="K Sweet Kreations Co. home"
+    >
+      <Logo decorative />
+      <span className="brand-wordmark">
+        <span>K Sweet</span>
+        <small>KREATIONS CO</small>
+      </span>
     </button>
   )
 }
@@ -533,7 +670,7 @@ function SiteHeader({ page, go, count }) {
   const links = [
     ['home', 'Home'],
     ['shop', 'Our cakes'],
-    ['gallery', 'Gallery'],
+    ['inspiration', 'Cake inspiration'],
     ['builder', 'Custom cake'],
     ['tracking', 'My orders'],
     ['contact', 'Contact'],

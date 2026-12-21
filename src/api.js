@@ -20,7 +20,7 @@ export function mediaUrl(path) {
 }
 export async function api(
   path,
-  { method = 'GET', body, quietUnauthorized = false } = {},
+  { method = 'GET', body, quietUnauthorized = false, headers = {} } = {},
 ) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 20000)
@@ -30,7 +30,10 @@ export async function api(
       method,
       credentials: 'include',
       signal: controller.signal,
-      headers: body && !multipart ? { 'Content-Type': 'application/json' } : {},
+      headers: {
+        ...(body && !multipart ? { 'Content-Type': 'application/json' } : {}),
+        ...headers,
+      },
       body: body ? (multipart ? body : JSON.stringify(body)) : undefined,
     })
     const text = await response.text()

@@ -3,3 +3,8 @@ dist
 test-results
 playwright-report
 package-lock.json
+
+.deployment-private
+.railway-deploy
+.railway
+.claude

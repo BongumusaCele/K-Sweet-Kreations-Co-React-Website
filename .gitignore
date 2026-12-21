@@ -27,3 +27,15 @@ test-results/
 .env
 .env.*
 !.env.example
+
+# Generated source-only Railway release bundles
+.railway-deploy/
+
+# Railway project association (not application source)
+.railway/
+
+# Private deployment credentials and operator keys
+.deployment-private/
+
+# Local assistant settings
+.claude/

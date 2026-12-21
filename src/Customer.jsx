@@ -3,6 +3,16 @@ import { assetUrl } from './assets'
 import { money } from './data'
 import { useWebsite } from './useWebsite'
 import { AsyncForm, Action } from './Forms'
+import StitchPayment from './StitchPayment'
+import { RecentPayments } from './PaymentPage'
+import { api } from './api'
+import { SocialLinks } from './Branding'
+import { PolicyLinks } from './Policies'
+import {
+  paymentPath,
+  checkoutSubmission,
+  clearCheckoutSubmission,
+} from './paymentClient'
 import {
   addDays,
   today,
@@ -14,13 +24,13 @@ import {
   paymentState,
   quoteExpired,
   validateImage,
-  validateProof,
 } from './rules'
 
 const formatTime = (value) =>
   new Date(value).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })
 const phonePattern = String.raw`\+?(?=(?:.*[0-9]){7})[0-9 \(\)\-]{7,20}`
-export function Account({ go, pending, notify }) {
+// onSignedIn runs after a successful sign-in or registration, e.g. to add a guest order to the account.
+export function Account({ go, pending, notify, onSignedIn }) {
   const { user, login, logout, saveProfile } = useWebsite()
   const [mode, setMode] = useState('login')
   if (user)
@@ -93,10 +103,16 @@ export function Account({ go, pending, notify }) {
             { ...f, email: f.email.trim().toLowerCase() },
             mode === 'register',
           )
+          const linked = await onSignedIn?.()
           notify(
-            mode === 'register'
-              ? 'Your account has been created.'
-              : 'Welcome back.',
+            [
+              mode === 'register'
+                ? 'Your account has been created.'
+                : 'Welcome back.',
+              linked,
+            ]
+              .filter(Boolean)
+              .join(' '),
           )
           go(pending || 'tracking')
         }}
@@ -171,13 +187,30 @@ export function Account({ go, pending, notify }) {
   )
 }
 
-export function Field({ label, ...props }) {
+export function Field({ label, markRequired = false, ...props }) {
+  const showRequired = !props.readOnly && (props.required || markRequired)
   if (props.type === 'password')
     return <PasswordField label={label} {...props} />
   return (
     <label className="field">
-      <span>{label}</span>
-      <input {...props} />
+      <span>
+        {label}
+        {showRequired && (
+          <span className="required-mark" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        )}
+      </span>
+      <input
+        aria-label={label}
+        title={
+          props.type === 'tel'
+            ? 'Enter a phone number with at least 7 digits. Spaces, brackets, hyphens and a leading + are allowed.'
+            : undefined
+        }
+        {...props}
+      />
     </label>
   )
 }
@@ -194,11 +227,20 @@ function PasswordField({ label, id, type: _type, ...props }) {
   }, [])
   return (
     <div className="field">
-      <label htmlFor={inputId}>{label}</label>
+      <label htmlFor={inputId}>
+        {label}
+        {props.required && (
+          <span className="required-mark" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        )}
+      </label>
       <div className="password-input">
         <input
           {...props}
           id={inputId}
+          aria-label={label}
           ref={input}
           type={visible ? 'text' : 'password'}
           data-password-field
@@ -251,7 +293,13 @@ export function CollectionFields({
   return (
     <div className="form-row">
       <label className="field">
-        <span>Preferred collection date</span>
+        <span>
+          Preferred collection date
+          <span className="required-mark" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        </span>
         <input
           aria-label="Preferred collection date"
           type="date"
@@ -271,7 +319,13 @@ export function CollectionFields({
         </small>
       </label>
       <label className="field">
-        <span>Collection time</span>
+        <span>
+          Collection time
+          <span className="required-mark" aria-hidden="true">
+            {' '}
+            *
+          </span>
+        </span>
         <select
           aria-label="Collection time"
           value={time}
@@ -288,7 +342,7 @@ export function CollectionFields({
     </div>
   )
 }
-export function Cart({ cart, setCart, store, go, user, requireAccount }) {
+export function Cart({ cart, setCart, store, go }) {
   const total = cartTotal(cart, store.products)
   return (
     <>
@@ -388,26 +442,51 @@ export function Cart({ cart, setCart, store, go, user, requireAccount }) {
               disabled={cart.some(
                 (i) => !store.products.find((p) => p.id === i.id)?.active,
               )}
-              onClick={() =>
-                user ? go('checkout') : requireAccount('checkout')
-              }
+              onClick={() => go('checkout')}
             >
               Proceed to checkout
             </button>
-            <p>Collection only. Standard orders require full payment.</p>
+            <p>
+              Collection only. Standard orders require full payment. No account
+              needed.
+            </p>
           </aside>
         </div>
       )}
     </>
   )
 }
-export function Checkout({ cart, setCart, go, notify }) {
+// Guests give an email address so the bakery can reach them; signed-in customers already have one.
+function GuestDetails({ user, signIn, action, markRequired = false }) {
+  if (user) return null
+  return (
+    <>
+      <p className="guest-note">
+        You are {action} as a guest, so no account is needed. You will get a
+        tracking code to follow and pay for your order.{' '}
+        <button type="button" className="text-button" onClick={signIn}>
+          Have an account? Sign in
+        </button>
+      </p>
+      <Field
+        label="Email address"
+        markRequired={markRequired}
+        name="email"
+        type="email"
+        autoComplete="email"
+        maxLength={150}
+        required
+      />
+    </>
+  )
+}
+export function Checkout({ cart, setCart, go, onPlaced, signIn }) {
   const { store, user, act } = useWebsite()
-  const [submissionId] = useState(() => crypto.randomUUID())
+  const [submissionId] = useState(checkoutSubmission)
   const [date, setDate] = useState(''),
     [time, setTime] = useState('')
   const total = cartTotal(cart, store.products)
-  if (user.role !== 'Customer')
+  if (user && user.role !== 'Customer')
     return <Empty title="Please use a customer account to place an order" />
   if (!cart.length)
     return (
@@ -423,28 +502,42 @@ export function Checkout({ cart, setCart, go, notify }) {
         onSubmit={async (f) => {
           const problem = collectionError(date, time, false, store.blocked)
           if (problem) throw new Error(problem)
-          await act('orders', {
+          const result = await act('orders', {
             submissionId,
             name: f.name.trim(),
             phone: f.phone.trim(),
+            ...(user ? {} : { email: f.email.trim().toLowerCase() }),
             date,
             time,
             instructions: f.instructions,
             items: cart.map((i) => ({ id: i.id, quantity: i.quantity })),
           })
+          if (
+            !Number.isInteger(result?.id) ||
+            result.id <= 0 ||
+            (!user && !result.trackingCode)
+          ) {
+            throw new Error(
+              'The order response could not be confirmed. Your details are kept; retrying will not create another order.',
+            )
+          }
+          clearCheckoutSubmission()
           setCart([])
-          notify(
-            'Your order has been placed. Submit your EFT proof in My orders.',
-          )
-          go('tracking')
+          if (result?.trackingCode) {
+            onPlaced({ kind: 'order', ...result })
+            return
+          }
+          go(paymentPath(result.id))
         }}
       >
         <h2>Collection checkout</h2>
+        <GuestDetails user={user} signIn={signIn} action="checking out" />
         <div className="form-row">
           <Field
             label="Full name"
             name="name"
-            defaultValue={user.name}
+            autoComplete="name"
+            defaultValue={user?.name}
             minLength={2}
             maxLength={100}
             required
@@ -453,8 +546,9 @@ export function Checkout({ cart, setCart, go, notify }) {
             label="Phone number"
             name="phone"
             type="tel"
+            autoComplete="tel"
             pattern={phonePattern}
-            defaultValue={user.phone}
+            defaultValue={user?.phone}
             maxLength={20}
             required
           />
@@ -464,15 +558,18 @@ export function Checkout({ cart, setCart, go, notify }) {
           blocked={store.blocked}
         />
         <label className="field">
-          <span>Special instructions or cake message</span>
+          <span>Special instructions or cake message (optional)</span>
           <textarea name="instructions" rows="3" maxLength={1000} />
         </label>
         <p className="soft-note">
-          Pay by EFT and submit proof from your order. Payment is confirmed
-          after the bakery verifies receipt. Collection requires bakery
-          approval.
+          Your order is saved before you continue to secure payment with Stitch.
+          If payment is interrupted, return to your saved order to continue.
+          Your collection time is confirmed separately by the bakery.
         </p>
-        <button className="button dark">Place order · {money(total)}</button>
+        <PolicyLinks />
+        <button className="button dark">
+          Continue to payment · {money(total)}
+        </button>
       </AsyncForm>
       <aside className="panel summary">
         <h2>Your sweet selection</h2>
@@ -498,12 +595,19 @@ export function Checkout({ cart, setCart, go, notify }) {
     </div>
   )
 }
-export function Builder({ go, notify }) {
+export function Builder({
+  go,
+  notify,
+  onPlaced,
+  signIn,
+  inspiration,
+  onClearInspiration,
+}) {
   const { store, user, act } = useWebsite()
   const [submissionId] = useState(() => crypto.randomUUID())
   const [date, setDate] = useState(''),
     [time, setTime] = useState('')
-  if (user.role !== 'Customer')
+  if (user && user.role !== 'Customer')
     return <Empty title="Please use a customer account to request a cake" />
   return (
     <div className="checkout-layout">
@@ -513,6 +617,7 @@ export function Builder({ go, notify }) {
           if (problem) throw new Error(problem)
           const data = new FormData(form)
           data.set('submissionId', submissionId)
+          if (inspiration) data.set('inspirationId', inspiration.id)
           data.set('date', date)
           data.set('time', time)
           const image = data.get('file')
@@ -520,34 +625,86 @@ export function Builder({ go, notify }) {
             const error = validateImage(image)
             if (error) throw new Error(error)
           } else data.delete('file')
-          await act('requests', data)
+          if (user) data.delete('email')
+          else data.set('email', String(data.get('email')).trim().toLowerCase())
+          const result = await act('requests', data)
+          if (result?.trackingCode) {
+            onPlaced({ kind: 'request', ...result })
+            return
+          }
           notify('Your cake request has been sent to the bakery.')
           go('tracking')
         }}
       >
         <h2>Tell us about your cake</h2>
+        <p className="muted">
+          Fields marked with an asterisk (*) are required before you can request
+          a quote.
+        </p>
+        {inspiration && (
+          <div className="soft-note">
+            <img
+              className="inspiration-preview"
+              src={assetUrl(inspiration.images[0])}
+              alt={inspiration.title}
+            />
+            <strong>Inspired by {inspiration.title}</strong>
+            <p>
+              Previously ordered for {money(inspiration.pricePaid)}. Your
+              changes will receive a new quotation.
+            </p>
+            <button
+              type="button"
+              className="text-button"
+              onClick={onClearInspiration}
+            >
+              Start without this inspiration
+            </button>
+          </div>
+        )}
+        <GuestDetails
+          user={user}
+          signIn={signIn}
+          action="requesting a quote"
+          markRequired
+        />
         <div className="form-row">
           <Field
             label="Full name"
             name="name"
-            defaultValue={user.name}
+            autoComplete="name"
+            defaultValue={user?.name}
             required
             minLength={2}
             maxLength={100}
+            markRequired
           />
           <Field
             label="Phone number"
             name="phone"
             type="tel"
+            autoComplete="tel"
             pattern={phonePattern}
-            defaultValue={user.phone}
+            defaultValue={user?.phone}
             required
             maxLength={20}
+            markRequired
           />
         </div>
         <label className="field">
-          <span>Cake size</span>
-          <select name="size" required>
+          <span>
+            Cake size{' '}
+            <span className="required-mark" aria-hidden="true">
+              *
+            </span>
+          </span>
+          <select
+            name="size"
+            aria-label="Cake size"
+            required
+            defaultValue={inspiration?.size || ''}
+          >
+            {inspiration?.size && <option>{inspiration.size}</option>}
             <option value="">Choose size</option>
             <option>15 cm · 8–10 servings</option>
             <option>20 cm · 12–16 servings</option>
@@ -556,16 +713,51 @@ export function Builder({ go, notify }) {
         </label>
         <div className="form-row">
           <label className="field">
-            <span>Flavour</span>
-            <select name="flavour" required>
+            <span>
+              Flavour{' '}
+              <span className="required-mark" aria-hidden="true">
+                *
+              </span>
+            </span>
+            <select
+              name="flavour"
+              aria-label="Flavour"
+              required
+              defaultValue={inspiration?.flavour || ''}
+            >
+              <option value="">Choose flavour</option>
+              {inspiration?.flavour &&
+                !['Vanilla', 'Chocolate', 'Red velvet'].includes(
+                  inspiration.flavour,
+                ) && <option>{inspiration.flavour}</option>}
               <option>Vanilla</option>
               <option>Chocolate</option>
               <option>Red velvet</option>
             </select>
           </label>
           <label className="field">
-            <span>Filling</span>
-            <select name="filling" required>
+            <span>
+              Filling{' '}
+              <span className="required-mark" aria-hidden="true">
+                *
+              </span>
+            </span>
+            <select
+              name="filling"
+              aria-label="Filling"
+              required
+              defaultValue={inspiration?.filling || ''}
+            >
+              <option value="">Choose filling</option>
+              {inspiration?.filling &&
+                ![
+                  'Vanilla buttercream',
+                  'Chocolate ganache',
+                  'Berry',
+                  'Discuss with bakery',
+                ].includes(inspiration.filling) && (
+                  <option>{inspiration.filling}</option>
+                )}
               <option>Vanilla buttercream</option>
               <option>Chocolate ganache</option>
               <option>Berry</option>
@@ -579,15 +771,43 @@ export function Builder({ go, notify }) {
           blocked={store.blocked}
         />
         <Field
-          label="Inspiration image (optional, JPG/PNG/WebP, up to 2 MB)"
+          label="Inspiration image (JPG/PNG/WebP, up to 2 MB)"
           name="file"
           type="file"
           accept="image/jpeg,image/png,image/webp"
+          required={!inspiration}
+          markRequired
         />
+        {inspiration && (
+          <p className="muted">
+            The selected cake photo above is your inspiration image. Upload a
+            new image if you would like to replace it.
+          </p>
+        )}
         <label className="field">
-          <span>Design, cake message and special instructions</span>
-          <textarea name="comments" rows="4" maxLength={1000} />
+          <span>
+            Design, cake message and special instructions{' '}
+            <span className="required-mark" aria-hidden="true">
+              *
+            </span>
+          </span>
+          <textarea
+            name="comments"
+            aria-label="Design, cake message and special instructions"
+            rows="4"
+            required
+            aria-describedby="cake-design-disclaimer"
+            maxLength={inspiration ? 700 : 1000}
+            defaultValue={inspiration?.description?.slice(0, 700) || ''}
+          />
         </label>
+        <p id="cake-design-disclaimer" className="soft-note">
+          Inspiration images and design ideas are a guide only. Every cake is
+          handmade, so we cannot promise an exact replica. Colours, decorations
+          and the final design may vary. We will discuss your requirements when
+          preparing your quote.
+        </p>
+        <PolicyLinks custom />
         <button className="button dark">Send cake request</button>
       </AsyncForm>
       <aside className="panel">
@@ -604,7 +824,7 @@ export function Builder({ go, notify }) {
     </div>
   )
 }
-export function Orders({ notify }) {
+export function Orders({ notify, go }) {
   const { store, user, act, refresh } = useWebsite()
   const [query, setQuery] = useState('')
   const orders = store.orders.filter((o) =>
@@ -628,53 +848,12 @@ export function Orders({ notify }) {
           Refresh orders
         </Action>
       </div>
-      {!!store.requests.length && (
-        <section className="panel quotes-list">
-          <h2>Your custom quotes</h2>
-          {store.requests.map((q) => (
-            <article className="quote-row" key={q.id}>
-              <div>
-                <strong>Request {q.id}</strong>
-                <p>
-                  {q.size} · {q.flavour} · {q.filling}
-                </p>
-                <small>
-                  {q.date} at {q.time}
-                </small>
-              </div>
-              <Badge text={q.status} />
-              {q.amount != null && <strong>{money(q.amount)}</strong>}
-              {q.notes && <p>{q.notes}</p>}
-              {q.status === 'Quoted' && !quoteExpired(q) && (
-                <div>
-                  <p>Valid until {formatTime(q.expiresAt)}</p>
-                  <Action
-                    className="button dark"
-                    onClick={async () => {
-                      await act(`requests/${q.id}/respond`, {
-                        status: 'Accepted',
-                      })
-                      notify(
-                        'Quote accepted. Your deposit is awaiting payment.',
-                      )
-                    }}
-                  >
-                    Accept quote
-                  </Action>
-                  <Action
-                    className="text-button"
-                    onClick={() =>
-                      act(`requests/${q.id}/respond`, { status: 'Declined' })
-                    }
-                  >
-                    Decline
-                  </Action>
-                </div>
-              )}
-            </article>
-          ))}
-        </section>
-      )}
+      <QuoteList
+        requests={store.requests}
+        go={go}
+        respond={(id, status) => act(`requests/${id}/respond`, { status })}
+        notify={notify}
+      />
       {!orders.length && (
         <Empty
           title="No matching orders yet"
@@ -682,13 +861,75 @@ export function Orders({ notify }) {
         />
       )}
       {orders.map((o) => (
-        <OrderCard key={o.id} order={o} notify={notify} />
+        <OrderCard
+          key={o.id}
+          order={o}
+          notify={notify}
+          cancel={(id) => act(`orders/${id}/cancel`)}
+          refreshPayment={refresh}
+        />
       ))}
     </>
   )
 }
-function OrderCard({ order: o, notify }) {
-  const { act } = useWebsite()
+// Shared by signed-in customers and guests; respond decides which API answers the quote.
+function QuoteList({ requests, respond, notify, go, trackingCode }) {
+  if (!requests.length) return null
+  return (
+    <section className="panel quotes-list">
+      <h2>Your custom quotes</h2>
+      {requests.map((q) => (
+        <article className="quote-row" key={q.id}>
+          <div>
+            <strong>Request {q.id}</strong>
+            <p>
+              {q.size} · {q.flavour} · {q.filling}
+            </p>
+            <small>
+              {q.date} at {q.time}
+            </small>
+          </div>
+          <Badge text={q.status} />
+          {q.amount != null && <strong>{money(q.amount)}</strong>}
+          {q.notes && <p>{q.notes}</p>}
+          {q.status === 'Quoted' && !quoteExpired(q) && (
+            <div>
+              <p>Valid until {formatTime(q.expiresAt)}</p>
+              <Action
+                className="button dark"
+                onClick={async () => {
+                  await respond(q.id, 'Accepted')
+                  notify('Quote accepted. Your order is saved.')
+                  try {
+                    const result = await api(`/stitch/requests/${q.id}/order`, {
+                      headers: trackingCode
+                        ? { 'X-Tracking-Code': trackingCode }
+                        : {},
+                    })
+                    go(paymentPath(result.orderId, trackingCode))
+                  } catch {
+                    notify(
+                      'Your quote was accepted. Open your saved order to pay the deposit.',
+                    )
+                  }
+                }}
+              >
+                Accept quote & pay deposit
+              </Action>
+              <Action
+                className="text-button"
+                onClick={() => respond(q.id, 'Declined')}
+              >
+                Decline
+              </Action>
+            </div>
+          )}
+        </article>
+      ))}
+    </section>
+  )
+}
+function OrderCard({ order: o, notify, cancel, refreshPayment, trackingCode }) {
   const stages = [
     'Confirmed',
     'In progress',
@@ -759,48 +1000,12 @@ function OrderCard({ order: o, notify }) {
         </div>
       </div>
       {o.paid < o.total && !['Cancelled', 'Collected'].includes(o.status) && (
-        <details className="payment-details">
-          <summary>Submit EFT proof</summary>
-          <p>
-            Transfer{' '}
-            {money(
-              o.type === 'Custom' && o.paid === 0
-                ? depositAmount(o.total)
-                : outstandingAmount(o),
-            )}
-            . Contact the bakery for its verified banking details. Proof is
-            reviewed before payment is confirmed.
-          </p>
-          {o.payments.some((p) => p.status === 'Awaiting verification') ? (
-            <p>Payment awaiting verification.</p>
-          ) : (
-            <AsyncForm
-              key={o.payments.length}
-              onSubmit={async (f, form) => {
-                const data = new FormData(form)
-                const error = validateProof(data.get('file'))
-                if (error) throw new Error(error)
-                await act(`orders/${o.id}/proof`, data)
-                notify('Payment proof submitted for verification.')
-              }}
-            >
-              <Field
-                label="Bank payment reference"
-                name="reference"
-                required
-                maxLength={100}
-              />
-              <Field
-                label="EFT proof (PDF/JPG/PNG/WebP, up to 5 MB)"
-                name="file"
-                type="file"
-                accept="application/pdf,image/jpeg,image/png,image/webp"
-                required
-              />
-              <button className="button outline">Submit proof</button>
-            </AsyncForm>
-          )}
-        </details>
+        <StitchPayment
+          key={`${o.stitch?.id || 'new'}-${o.stitch?.state || 'new'}`}
+          order={o}
+          trackingCode={trackingCode}
+          refresh={refreshPayment}
+        />
       )}
       {!!o.payments.length && (
         <div>
@@ -817,7 +1022,7 @@ function OrderCard({ order: o, notify }) {
           className="text-button"
           disabled={o.cancelRequested}
           onClick={async () => {
-            await act(`orders/${o.id}/cancel`)
+            await cancel(o.id)
             notify('Cancellation requested. Admin will review it.')
           }}
         >
@@ -835,6 +1040,211 @@ function OrderCard({ order: o, notify }) {
         ))}
       </details>
     </article>
+  )
+}
+// Guest order tracking. The tracking code opens one guest order or quote request (an accepted quote
+// keeps its request's code). Arriving at #track/CODE loads it straight away, so the private link
+// shown after checkout survives a page reload.
+export function Track({
+  initialCode = '',
+  placed,
+  go,
+  notify,
+  signIn,
+  linkLater,
+}) {
+  const { user, track, guestAct, claim } = useWebsite()
+  const [code, setCode] = useState('')
+  const [records, setRecords] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [loading, setLoading] = useState(!!initialCode)
+  useEffect(() => {
+    if (!initialCode) return
+    // Track is keyed by its code, so this runs once per code and loading starts true.
+    let active = true
+    track(initialCode)
+      .then(
+        (result) => {
+          if (!active) return
+          setCode(initialCode)
+          setRecords(result)
+          setLoadError('')
+        },
+        (e) => active && setLoadError(e.message),
+      )
+      .finally(() => active && setLoading(false))
+    return () => {
+      active = false
+    }
+  }, [initialCode, track])
+  async function open(value) {
+    const result = await track(value)
+    setCode(value)
+    setRecords(result)
+    setLoadError('')
+  }
+  // A failed reload after a successful change must not look like the change failed.
+  async function reload() {
+    try {
+      await open(code)
+    } catch (e) {
+      setLoadError(
+        `Your change was saved, but the order could not be reloaded. ${e.message}`,
+      )
+    }
+  }
+  async function guest(path, body) {
+    await guestAct(code, path, body)
+    await reload()
+  }
+  const all = records ? [...records.orders, ...records.requests] : []
+  const linked = all.length > 0 && all.every((r) => !r.guest)
+  if (loading)
+    return (
+      <p className="service-banner" role="status">
+        Finding your order…
+      </p>
+    )
+  if (!records)
+    return (
+      <div className="checkout-layout">
+        <AsyncForm onSubmit={(f) => open(f.code.trim())}>
+          <p className="eyebrow">TRACK YOUR ORDER</p>
+          <h1>Find your order</h1>
+          <p className="muted">
+            Enter the tracking code you received when you placed your order or
+            requested a quote. No account needed.
+          </p>
+          <Field
+            label="Tracking code"
+            name="code"
+            placeholder="XXXX-XXXX-XXXX"
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={20}
+            pattern={String.raw`(?:[A-Za-z0-9]{4}[\- ]?){2}[A-Za-z0-9]{4}`}
+            title="Enter your 12-character tracking code, for example XXXX-XXXX-XXXX."
+            required
+          />
+          {loadError && <Error text={loadError} />}
+          <button className="button dark">Track order</button>
+        </AsyncForm>
+        <aside>
+          <RecentPayments go={go} />
+          <section className="panel">
+            <h2>Ordered with an account?</h2>
+            <p>Sign in to see every order and quote in one place.</p>
+            {user ? (
+              <button className="button outline" onClick={() => go('tracking')}>
+                Go to my orders
+              </button>
+            ) : (
+              <button className="button outline" onClick={signIn}>
+                Sign in
+              </button>
+            )}
+          </section>
+        </aside>
+      </div>
+    )
+  const shown = code.toUpperCase()
+  return (
+    <>
+      <section className="panel tracking-card">
+        {placed && (
+          <>
+            <p className="eyebrow">
+              {placed.kind === 'order' ? 'ORDER PLACED' : 'REQUEST SENT'}
+            </p>
+            <h1>
+              {placed.kind === 'order'
+                ? `Thank you! Order ${placed.reference} is in.`
+                : 'Thank you! Your cake request is with the bakery.'}
+            </h1>
+            <p>
+              {placed.kind === 'order'
+                ? 'Your order is saved. Continue to secure payment below; an unsuccessful payment will not create another order.'
+                : 'The bakery will review your design and prepare a personal quote, valid for three days. Come back with your tracking code to accept it and pay your deposit.'}
+            </p>
+          </>
+        )}
+        <div className="tracking-code">
+          <span>Your tracking code</span>
+          <strong>{shown}</strong>
+          <small>
+            Save this code or bookmark this page. Anyone with the code can view
+            and pay for this order, so keep it private.
+          </small>
+        </div>
+        {!user && (
+          <div className="account-offer">
+            <div>
+              <strong>Want all your orders in one place?</strong>
+              <p>
+                Create a free account or sign in, and we will add this to it.
+              </p>
+            </div>
+            <button className="button outline" onClick={() => linkLater(code)}>
+              Create an account
+            </button>
+          </div>
+        )}
+        {user?.role === 'Customer' &&
+          (linked ? (
+            <p className="muted">This is saved in your account.</p>
+          ) : (
+            <div className="account-offer">
+              <div>
+                <strong>Add this to your account</strong>
+                <p>Keep it with your other orders and quotes.</p>
+              </div>
+              <Action
+                className="button outline"
+                onClick={async () => {
+                  await claim(code)
+                  notify('Added to your account.')
+                  go('tracking')
+                }}
+              >
+                Add to my account
+              </Action>
+            </div>
+          ))}
+      </section>
+      {loadError && <Error text={loadError} />}
+      <QuoteList
+        requests={records.requests}
+        go={go}
+        trackingCode={code}
+        respond={(id, status) => guest(`requests/${id}/respond`, { status })}
+        notify={notify}
+      />
+      {records.orders.map((o) => (
+        <OrderCard
+          key={o.id}
+          order={o}
+          notify={notify}
+          cancel={(id) => guest(`orders/${id}/cancel`)}
+          refreshPayment={reload}
+          trackingCode={code}
+        />
+      ))}
+      <div className="tracking-actions">
+        <Action className="button outline" onClick={reload}>
+          Refresh
+        </Action>
+        <button
+          className="text-button"
+          onClick={() => {
+            setRecords(null)
+            setCode('')
+            go('track')
+          }}
+        >
+          Track a different order
+        </button>
+      </div>
+    </>
   )
 }
 export function Badge({ text }) {
@@ -925,6 +1335,8 @@ export function Contact({ notify }) {
             <br />
             Closed Sundays
           </p>
+          <h3>Follow our latest creations</h3>
+          <SocialLinks />
         </aside>
       </div>
     </>

@@ -493,12 +493,121 @@ footer {
   font-size: 42px;
   margin-bottom: 13px;
 }
+.shop-showcase-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px 32px;
+  margin: 24px 0;
+  padding: 24px;
+  border: 1px solid #e8dcea;
+  border-radius: 16px;
+  background: #f5eef6;
+}
+.shop-showcase-note > div {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+.shop-showcase-note p {
+  margin: 8px 0 0;
+  line-height: 1.7;
+}
+.shop-showcase-note .button {
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
+}
 .shop-toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 20px;
   margin: 35px 0 25px;
+}
+.inspiration-grid {
+  margin-top: 32px;
+}
+.inspiration-price strong {
+  display: block;
+  color: #9e48a8;
+  font-size: 18px;
+}
+.inspiration-grid .product-name {
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.4;
+  margin: 0;
+}
+.inspiration-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.inspiration-photos img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.inspiration-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.inspiration-details dt {
+  color: #786482;
+  font-size: 12px;
+}
+.inspiration-details dd {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.inspiration-preview {
+  width: 100%;
+  max-height: 180px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+.payment-status h1 {
+  font-size: clamp(28px, 4vw, 40px);
+}
+.payment-reference {
+  padding: 14px 0;
+  border-bottom: 1px solid #eadfec;
+}
+.payment-receipt .order-product {
+  align-items: center;
+  gap: 12px;
+}
+.payment-receipt .order-product img {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.payment-receipt small {
+  display: block;
+}
+@media print {
+  .announcement,
+  .site-header,
+  footer,
+  .breadcrumb,
+  .no-print,
+  .notice,
+  .account-toolbar {
+    display: none !important;
+  }
+  .payment-page {
+    display: block;
+  }
+  .payment-page .panel {
+    break-inside: avoid;
+    border: 0;
+    box-shadow: none;
+  }
 }
 .tabs {
   display: flex;
@@ -1994,4 +2103,422 @@ button[aria-busy='true'] {
   height: 140px;
   object-fit: cover;
   border-radius: 12px;
+}
+/* Guest ordering: checkout note, tracking code card and account offer. */
+.guest-note {
+  background: #f7f0f8;
+  border-radius: 8px;
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #785784;
+  margin: 0 0 18px;
+}
+.guest-note .text-button {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: normal;
+}
+.tracking-card {
+  margin-bottom: 25px;
+}
+.tracking-card h1 {
+  margin-bottom: 10px;
+}
+.tracking-code {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+  padding: 18px 20px;
+  background: #f7f0f8;
+  border: 1px dashed #c9a5d0;
+  border-radius: 10px;
+}
+.tracking-code span {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #91509d;
+}
+.tracking-code strong {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 26px;
+  letter-spacing: 0.08em;
+  color: #512d61;
+  overflow-wrap: anywhere;
+}
+.tracking-code small {
+  color: #785784;
+  font-size: 12px;
+}
+.account-offer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid #eee4f1;
+}
+.account-offer p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #786482;
+}
+.tracking-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  .account-offer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tracking-code strong {
+    font-size: 21px;
+  }
+}
+/* Brand artwork stays intact; the circular frame hides the JPEG's black corners. */
+.bakery-logo {
+  display: block;
+  width: 76px;
+  height: 76px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 2px 12px #351c4520;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.brand > .brand-wordmark {
+  display: block;
+  font: inherit;
+}
+.brand-wordmark > span {
+  white-space: nowrap;
+}
+.brand-wordmark small {
+  display: block;
+}
+footer .brand {
+  text-align: left;
+}
+footer .bakery-logo {
+  width: 88px;
+  height: 88px;
+}
+.portal-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.portal-brand .bakery-logo {
+  width: 64px;
+  height: 64px;
+}
+.portal-brand span {
+  font-size: 29px;
+}
+.social-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+.social-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 13px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+.social-links a:hover {
+  background: #ac6ab51a;
+}
+footer .social-links a:hover {
+  background: #ffffff18;
+}
+.social-links a:focus-visible,
+.brand:focus-visible {
+  outline: 3px solid #d7a1df;
+  outline-offset: 4px;
+}
+.form-required-note {
+  font-size: 12px;
+  color: #705d79;
+  margin: 0 0 16px;
+}
+.required-mark,
+.form-required-note > span {
+  color: #853b91;
+  font-weight: 700;
+}
+.field:has(> input:required, > select:required, > textarea:required):not(
+    :has(.required-mark)
+  )
+  > span:first-child::after {
+  content: ' *';
+  color: #853b91;
+  font-weight: 700;
+}
+.checkbox:has(input:required)::after {
+  content: ' *';
+  color: #853b91;
+}
+.field [aria-invalid='true'] {
+  border-color: #b73558;
+  outline: 1px solid #b73558;
+}
+@media (max-width: 1100px) {
+  .header-inner {
+    gap: 16px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .site-header nav {
+    gap: 16px;
+  }
+  .site-header .bakery-logo {
+    width: 60px;
+    height: 60px;
+  }
+}
+@media (max-width: 600px) {
+  .brand {
+    gap: 8px;
+    min-width: 0;
+  }
+  .site-header .bakery-logo {
+    width: 50px;
+    height: 50px;
+  }
+  .brand-wordmark > span {
+    font-size: 25px;
+  }
+  .brand-wordmark small {
+    font-size: 7px;
+  }
+  footer .brand {
+    gap: 14px;
+  }
+  .portal-brand .bakery-logo {
+    width: 46px;
+    height: 46px;
+  }
+  .portal-brand span {
+    font-size: 25px;
+  }
+}
+.about-section .about-logo {
+  width: 150px;
+  height: 150px;
+  margin-bottom: 24px;
+  border-radius: 50%;
+}
+@media (max-width: 480px) {
+  .footer-grid > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .footer-grid > div {
+    min-width: 0;
+  }
+}
+@media (max-width: 360px) {
+  .header-inner {
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 8px;
+  }
+  .site-header .brand {
+    gap: 6px;
+  }
+  .site-header .bakery-logo {
+    width: 44px;
+    height: 44px;
+  }
+  .site-header .brand-wordmark > span {
+    font-size: 22px;
+  }
+}
+.payment-receipt .receipt-logo {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 16px;
+}
+.footer-policy-link {
+  display: block;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.6;
+  text-decoration: none;
+  margin: 8px 0;
+}
+.footer-policy-link:hover {
+  text-decoration: underline;
+}
+.policy-note {
+  padding: 14px 16px;
+  background: #f6eef8;
+  border-radius: 10px;
+  color: #62496f;
+  font-size: 12px;
+  line-height: 1.8;
+}
+.policy-note a,
+.policy-page-links a {
+  color: #743c87;
+  text-underline-offset: 3px;
+}
+.policy-heading {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+.policy-heading .bakery-logo {
+  width: 104px;
+  height: 104px;
+}
+.policy-heading h1 {
+  margin: 0;
+  max-width: 850px;
+}
+.policy-heading .eyebrow {
+  margin-bottom: 12px;
+}
+.policy-intro {
+  max-width: 900px;
+  line-height: 1.9;
+}
+.policy-page-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin: 24px 0 32px;
+  font-size: 13px;
+}
+.policy-layout {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.policy-contents {
+  position: sticky;
+  top: 20px;
+  padding: 24px;
+}
+.policy-contents h2 {
+  font-size: 25px;
+  margin-top: 0;
+}
+.policy-contents ol {
+  padding-left: 20px;
+  margin-bottom: 0;
+  color: #8c5b9c;
+}
+.policy-contents li {
+  padding: 3px 0;
+}
+.policy-contents button {
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 6px 3px;
+  color: #60416e;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.policy-contents button:hover {
+  color: #813a98;
+  text-decoration: underline;
+}
+.policy-contents button:focus-visible,
+.policies-page a:focus-visible {
+  outline: 2px solid #a66ab4;
+  outline-offset: 3px;
+}
+.policy-sections {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+.policy-section h2 {
+  font-size: 29px;
+  line-height: 1.25;
+  margin-top: 0;
+  scroll-margin-top: 24px;
+}
+.policy-section ul {
+  padding-left: 22px;
+  margin-bottom: 0;
+}
+.policy-section li {
+  padding: 5px 0 5px 4px;
+  line-height: 1.85;
+  color: #6d5978;
+}
+@media (max-width: 800px) {
+  .policy-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .policy-contents {
+    position: static;
+  }
+  .policy-contents ol {
+    columns: 2;
+    column-gap: 28px;
+  }
+  .policy-contents li {
+    break-inside: avoid;
+  }
+}
+@media (max-width: 480px) {
+  .policy-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .policy-heading .bakery-logo {
+    width: 80px;
+    height: 80px;
+  }
+  .policy-heading h1 {
+    font-size: 36px;
+    overflow-wrap: anywhere;
+  }
+  .policy-contents ol {
+    columns: 1;
+  }
+  .policy-section h2 {
+    font-size: 27px;
+  }
+}
+.test-store-notice {
+  padding: 12px 20px;
+  background: #fff2d3;
+  color: #60400e;
+  border-bottom: 1px solid #e8cf95;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.7;
 }

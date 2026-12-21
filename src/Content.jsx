@@ -4,6 +4,7 @@ import { useWebsite } from './useWebsite'
 import { AsyncForm, Action } from './Forms'
 import { Field, Empty, Badge } from './Customer'
 import Dialog from './Dialog'
+import { Logo, SocialLinks } from './Branding'
 
 export function Gallery() {
   const { store } = useWebsite()
@@ -43,6 +44,7 @@ export function About({ go }) {
         alt="A decorated celebration cake"
       />
       <div>
+        <Logo className="about-logo" />
         <p className="eyebrow">MEET K SWEET KREATIONS CO</p>
         <h1>A little joy in every celebration.</h1>
         <p>
@@ -61,6 +63,7 @@ export function About({ go }) {
         <button className="button dark" onClick={() => go('builder')}>
           Plan your custom cake
         </button>
+        <SocialLinks />
       </div>
     </div>
   )
@@ -128,7 +131,7 @@ export function Reviews({ requireAccount, notify }) {
             />
             <label className="field">
               <span>Your rating</span>
-              <select name="rating">
+              <select name="rating" required>
                 {[5, 4, 3, 2, 1].map((r) => (
                   <option key={r} value={r}>
                     {r} stars
