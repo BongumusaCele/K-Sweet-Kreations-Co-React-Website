@@ -2038,6 +2038,13 @@ dialog.product-modal[open] {
 .about-section h1 {
   font-size: 42px;
 }
+.about-section > img {
+  height: auto;
+  max-width: 360px;
+  aspect-ratio: 9 / 16;
+  object-fit: contain;
+  justify-self: center;
+}
 .review-card {
   margin-bottom: 20px;
   font-size: 13px;
