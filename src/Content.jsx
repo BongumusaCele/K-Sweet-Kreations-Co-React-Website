@@ -41,10 +41,10 @@ export function About({ go }) {
     <div className="custom-section about-section">
       <div className="about-photo">
         <img
-          src={assetUrl('/images/about-cake.jpeg')}
+          src={assetUrl('/images/about-cake-clean.png')}
           alt="Cream celebration cake with pink flowers, gold leaf and a gold 50 topper"
-          width="900"
-          height="1600"
+          width="1448"
+          height="1086"
         />
       </div>
       <div>
