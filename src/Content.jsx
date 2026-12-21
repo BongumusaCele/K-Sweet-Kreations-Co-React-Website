@@ -39,12 +39,14 @@ export function Gallery() {
 export function About({ go }) {
   return (
     <div className="custom-section about-section">
-      <img
-        src={assetUrl('/images/about-cake.jpeg')}
-        alt="Cream celebration cake with pink flowers, gold leaf and a gold 50 topper"
-        width="900"
-        height="1600"
-      />
+      <div className="about-photo">
+        <img
+          src={assetUrl('/images/about-cake-clean.png')}
+          alt="Cream celebration cake with pink flowers, gold leaf and a gold 50 topper"
+          width="1448"
+          height="1086"
+        />
+      </div>
       <div>
         <Logo className="about-logo" />
         <p className="eyebrow">MEET K SWEET KREATIONS CO</p>
