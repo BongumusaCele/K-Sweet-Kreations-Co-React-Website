@@ -1,0 +1,126 @@
+name: Railway main release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: railway-sandbox-main-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Verify committed release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      frontend: ${{ steps.revisions.outputs.frontend }}
+      backend: ${{ steps.revisions.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: frontend
+          fetch-depth: 0
+      - name: Read the committed backend revision
+        id: revisions
+        working-directory: frontend
+        shell: pwsh
+        run: |
+          $release = Get-Content deploy/railway/release.json -Raw | ConvertFrom-Json
+          if ($release.backendRepository -ne 'BongumusaCele/K-Sweet-Kreations-Co-Backend-API' -or $release.backendCommit -notmatch '^[a-f0-9]{40}$') { throw 'The release must pin a reviewed backend main commit.' }
+          "frontend=$env:GITHUB_SHA" >> $env:GITHUB_OUTPUT
+          "backend=$($release.backendCommit)" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@v6
+        with:
+          repository: BongumusaCele/K-Sweet-Kreations-Co-Backend-API
+          ref: ${{ steps.revisions.outputs.backend }}
+          path: K-Sweet-Kreations-Co-Web-API
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Frontend checks
+        working-directory: frontend
+        run: |
+          npm run format:check
+          npm run lint
+          npm test
+          npm run build
+      - name: Backend build and tests
+        working-directory: K-Sweet-Kreations-Co-Web-API
+        run: dotnet test --configuration Release
+      - name: Browser dependencies
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Verify both commits are merged and package immutable source
+        id: package
+        working-directory: frontend
+        shell: pwsh
+        run: |
+          $releasePath = ./tools/Prepare-Railway.ps1 -BackendRepositoryPath "$env:GITHUB_WORKSPACE/K-Sweet-Kreations-Co-Web-API" | Select-Object -Last 1
+          "path=$releasePath" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: railway-committed-release
+          path: ${{ steps.package.outputs.path }}
+          include-hidden-files: true
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: release-browser-results
+          path: frontend/test-results/
+          retention-days: 7
+
+  deploy:
+    name: Deploy verified main commits
+    if: github.ref == 'refs/heads/main'
+    needs: checks
+    runs-on: ubuntu-latest
+    environment:
+      name: railway-sandbox
+      url: https://bakery-web-production-7d9b59b8.up.railway.app
+    env:
+      RAILWAY_PROJECT_ID: 2388e55a-6c5b-4968-9cb4-e6da83b11c69
+      RAILWAY_ENVIRONMENT_ID: 4a731c61-41dd-4b5a-8a5a-e950e56eab40
+      RAILWAY_SERVICE_ID: 2d850b0f-3c97-42ff-b67f-d837f03dafb7
+      RAILWAY_SITE_URL: https://bakery-web-production-7d9b59b8.up.railway.app
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: railway-committed-release
+          path: release
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Upload only the verified release artifact
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        run: |
+          test -n "$RAILWAY_TOKEN"
+          npx --yes @railway/cli@5.91.2 up release --path-as-root --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RAILWAY_SERVICE_ID" --ci
+      - name: Verify health and deployed source revisions
+        run: node release/frontend/tools/Wait-RailwayRelease.mjs release/release.json
+      - name: Record the release
+        env:
+          FRONTEND_COMMIT: ${{ needs.checks.outputs.frontend }}
+          BACKEND_COMMIT: ${{ needs.checks.outputs.backend }}
+        run: |
+          echo "Deployed frontend main commit: $FRONTEND_COMMIT" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deployed backend main commit: $BACKEND_COMMIT" >> "$GITHUB_STEP_SUMMARY"
+          echo "After a redeploy, verify Brevo's authorized outbound IP before testing emails." >> "$GITHUB_STEP_SUMMARY"
