@@ -24,6 +24,9 @@ test('logo and social profiles work across desktop and mobile layouts', async ({
     'href',
     'https://www.tiktok.com/@ksweetkreationsco',
   )
+  await expect(
+    page.locator('footer a', { hasText: 'WhatsApp' }),
+  ).toHaveAttribute('href', 'https://wa.me/27697169617')
   for (const width of [320, 390, 768, 900, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(logo).toBeVisible()
@@ -35,7 +38,7 @@ test('logo and social profiles work across desktop and mobile layouts', async ({
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/#contact')
-  await expect(page.locator('main .social-links a')).toHaveCount(2)
+  await expect(page.locator('main .social-links a')).toHaveCount(3)
   await page.screenshot({
     path: 'test-results/branding-mobile.png',
     fullPage: true,
