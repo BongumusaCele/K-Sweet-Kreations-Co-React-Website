@@ -119,7 +119,7 @@ test('guests order, pay and track without an account; codes are private and retr
     expect(first.reference).toMatch(/^KSK-\d{6}$/)
     expect(first.trackingCode).toMatch(/^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/)
 
-    // A retry whose response was lost returns the same order with a replacement code.
+    // A lost response returns the same order with a fresh access link; the original code stays valid.
     const retry = await (
       await successful(
         await guest.post('/api/website/orders', { data: withEmail }),
@@ -128,11 +128,13 @@ test('guests order, pay and track without an account; codes are private and retr
     ).json()
     expect(retry.id).toBe(first.id)
     expect(retry.trackingCode).not.toBe(first.trackingCode)
-    await track(stranger, first.trackingCode, 404)
+    await track(stranger, first.trackingCode, 200)
+    expect(retry.trackingCode).toMatch(/^link\./)
     const code = retry.trackingCode
 
-    // The code (typed loosely) opens only this order; nothing else does.
-    const view = await track(stranger, code.toLowerCase().replaceAll('-', ' '))
+    // Human-readable codes tolerate formatting; private email tokens remain opaque and case-sensitive.
+    await track(stranger, first.trackingCode.toLowerCase().replaceAll('-', ' '))
+    const view = await track(stranger, code)
     expect(view.orders).toHaveLength(1)
     expect(view.orders[0]).toMatchObject({
       id: first.id,
@@ -242,7 +244,7 @@ test('guests request and accept a quote with one code, then link it to an accoun
       )
     ).json()
     const code = created.trackingCode
-    expect(created.reference).toBeNull()
+    expect(created.reference).toMatch(/^REQ-\d{6}$/)
     expect((await track(guest, code)).requests[0]).toMatchObject({
       id: created.id,
       status: 'Submitted',
@@ -342,7 +344,13 @@ test('a guest places an order in the browser and pays from the tracking page', a
     const slot = collection(4)
     await page.getByLabel('Preferred collection date').fill(slot.date)
     await page.getByLabel('Collection time').selectOption(slot.time)
-    await page.getByRole('button', { name: /Continue to payment/ }).click()
+    await page.getByRole('button', { name: /Review order/ }).click()
+    await page
+      .getByRole('button', {
+        name: 'Confirm order and choose payment',
+        exact: true,
+      })
+      .click()
     await expect(
       page.getByRole('heading', { name: 'Your order is saved' }),
     ).toBeVisible()

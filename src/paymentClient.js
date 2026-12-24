@@ -3,9 +3,10 @@ import { api } from './api'
 export const paymentPath = (id, code, mode = 'start') =>
   `pay/${id}/${code ? encodeURIComponent(code) : 'account'}/${mode}`
 
-export function gateway(id, action, code, method = 'POST') {
+export function gateway(id, action, code, method = 'POST', body) {
   return api(`/stitch/orders/${id}${action ? `/${action}` : ''}`, {
     method,
+    body,
     headers: code ? { 'X-Tracking-Code': code } : {},
   })
 }

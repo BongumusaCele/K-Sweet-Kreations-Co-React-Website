@@ -5,6 +5,7 @@ import { assetUrl } from './assets'
 import { Logo } from './Branding'
 import { money } from './data'
 import { depositAmount } from './rules'
+import { PaymentMethodPicker } from './PaymentMethods'
 import { gateway, openCheckout, rememberPaymentOrder } from './paymentClient'
 
 const active = (state) => ['Creating', 'Pending', 'Uncertain'].includes(state)
@@ -16,6 +17,7 @@ export default function PaymentPage({ orderId, trackingCode, mode, go }) {
   const [phase, setPhase] = useState('loading')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [selectedMethod, setSelectedMethod] = useState('CARD')
   const lock = useRef(false)
 
   useEffect(() => {
@@ -33,48 +35,15 @@ export default function PaymentPage({ orderId, trackingCode, mode, go }) {
         setCheckout(saved.stitch)
         setAvailability(configured)
         rememberPaymentOrder(orderId)
-        const alreadyOpened = history.state?.paymentOpened === location.hash
-        if (
-          saved.paid >= saved.total ||
-          ['Cancelled', 'Collected'].includes(saved.status)
-        ) {
-          setPhase('ready')
-          return
-        }
-        if (mode === 'start' && !alreadyOpened && configured.enabled) {
-          // A browser Back/reload must not immediately bounce back into checkout.
-          history.replaceState(
-            { ...history.state, paymentOpened: location.hash },
-            '',
-          )
-          setPhase('redirecting')
-          const result = active(saved.stitch?.state)
-            ? await gateway(orderId, 'check', trackingCode)
-            : null
-          if (stopped) return
-          if (result?.state === 'Completed') {
-            setCheckout(result)
-            setOrder(await gateway(orderId, '', trackingCode, 'GET'))
-            setPhase('ready')
-            return
-          }
-          const prepared = result?.checkoutUrl
-            ? result
-            : await gateway(orderId, 'checkout', trackingCode)
-          if (stopped) return
-          setCheckout(prepared)
-          if (prepared.checkoutUrl) {
-            openCheckout(prepared)
-            return
-          }
-          setMessage(
-            'Your order is saved. We are checking whether your payment checkout is ready.',
-          )
-        } else if (saved.stitch && configured.enabled) {
+        if (['CARD', 'APPLE_PAY', 'GOOGLE_PAY'].includes(saved.stitch?.method))
+          setSelectedMethod(saved.stitch.method)
+        if (saved.stitch && configured.enabled) {
           try {
             const result = await gateway(orderId, 'check', trackingCode)
             if (stopped) return
             setCheckout(result)
+            if (['CARD', 'APPLE_PAY', 'GOOGLE_PAY'].includes(result.method))
+              setSelectedMethod(result.method)
             setOrder(await gateway(orderId, '', trackingCode, 'GET'))
           } catch (e) {
             if (!stopped) setError(e.message)
@@ -191,7 +160,9 @@ export default function PaymentPage({ orderId, trackingCode, mode, go }) {
       const result =
         current?.checkoutUrl && current.state === 'Pending'
           ? current
-          : await gateway(orderId, 'checkout', trackingCode)
+          : await gateway(orderId, 'checkout', trackingCode, 'POST', {
+              method: selectedMethod,
+            })
       setCheckout(result)
       rememberPaymentOrder(orderId)
       history.replaceState(
@@ -276,6 +247,14 @@ export default function PaymentPage({ orderId, trackingCode, mode, go }) {
             Test checkout — no real money is charged. Use Stitch test card
             details.
           </p>
+        )}
+        {!closed && availability?.enabled && order.paid < order.total && (
+          <PaymentMethodPicker
+            methods={availability.methods || ['CARD']}
+            value={selectedMethod}
+            onChange={setSelectedMethod}
+            locked={active(checkout?.state)}
+          />
         )}
         {received ? (
           <>
@@ -376,8 +355,16 @@ export default function PaymentPage({ orderId, trackingCode, mode, go }) {
         )}
         {trackingCode && (
           <div className="tracking-code">
-            <span>Keep your private tracking code</span>
-            <strong>{trackingCode}</strong>
+            <span>
+              {trackingCode.startsWith('link.')
+                ? 'Your private order access'
+                : 'Keep your private guest access code'}
+            </span>
+            <strong>
+              {trackingCode.startsWith('link.')
+                ? 'Use your private order link'
+                : trackingCode}
+            </strong>
             <a href={`#${orderPath}`}>Save this order link to return later</a>
           </div>
         )}
@@ -477,7 +464,7 @@ export function PaymentReturn({ go }) {
       {(choices?.length === 0 || error) && (
         <>
           <p>
-            Sign in to My orders or use your private tracking code. A return
+            Sign in to My orders or use your private guest access code. A return
             from checkout does not by itself confirm a payment.
           </p>
           <button className="button dark" onClick={() => go('tracking')}>

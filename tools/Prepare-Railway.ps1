@@ -58,6 +58,7 @@ Invoke-ReleaseGit $backendRepository (@('archive','--format=tar',('--output=' + 
 if ($LASTEXITCODE -ne 0) { throw 'Could not extract the committed backend.' }
 @{
     Jwt=@{Issuer='KSweetKreationsAPI'; Audience='KSweetKreationsClients'; ExpiryMinutes=60}
+    Stitch=@{PaymentMethods=@($manifest.paymentMethods | Where-Object { $_ -in @('CARD','APPLE_PAY','GOOGLE_PAY') })}
     AllowedHosts='*'
     Logging=@{LogLevel=@{Default='Warning'; 'Microsoft.AspNetCore'='Warning'}}
 } | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 (Join-Path $backendPath 'appsettings.json')

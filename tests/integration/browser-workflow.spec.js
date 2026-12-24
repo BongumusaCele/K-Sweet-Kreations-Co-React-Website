@@ -108,7 +108,13 @@ test('browser product management, saved gateway checkout and order progression',
     await customer
       .getByLabel('Collection time', { exact: true })
       .selectOption('10:00')
-    await customer.getByRole('button', { name: /Continue to payment/ }).click()
+    await customer.getByRole('button', { name: /Review order/ }).click()
+    await customer
+      .getByRole('button', {
+        name: 'Confirm order and choose payment',
+        exact: true,
+      })
+      .click()
     await expect(
       customer.getByRole('heading', { name: 'Your order is saved' }),
     ).toBeVisible()

@@ -1,5 +1,6 @@
-﻿{
+{
   "schemaVersion": 1,
   "backendRepository": "BongumusaCele/K-Sweet-Kreations-Co-Backend-API",
-  "backendCommit": "72c604678c4b9f3e85fa9c3325c33224a6b373b6"
+  "backendCommit": "c8abd4fae8df9e4a7a76aef9ec16e1caa814cc72",
+  "paymentMethods": ["CARD", "APPLE_PAY", "GOOGLE_PAY"]
 }

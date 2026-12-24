@@ -75,7 +75,22 @@ test('guests check out without an account and retain their saved order when paym
   const date = collectionDate()
   await page.getByLabel('Preferred collection date').fill(date)
   await page.getByLabel('Collection time').selectOption('10:00')
-  await page.getByRole('button', { name: /Continue to payment/ }).click()
+  await page.getByRole('button', { name: /Review order/ }).click()
+  await expect(
+    page.getByRole('region', { name: 'Review your order' }),
+  ).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Edit details', exact: true }).click()
+  await expect(page.getByLabel('Full name')).toHaveValue('Guest Buyer')
+  await expect(page.getByLabel('Preferred collection date')).toHaveValue(date)
+  await page.getByRole('button', { name: /Review order/ }).click()
+  expect(order).toBeFalsy()
+  await page
+    .getByRole('button', {
+      name: 'Confirm order and choose payment',
+      exact: true,
+    })
+    .click()
   await expect(
     page.getByRole('heading', { name: 'Your order is saved' }),
   ).toBeVisible()
@@ -106,8 +121,9 @@ test('guests track and pay with their code, then add the order to an account', a
   page,
 }) => {
   let claimed
-  await page.route('**/api/website/guest', (route) =>
-    route.request().headers()['x-tracking-code'] === 'abcd efgh jkmn'
+  await page.route('**/api/website/guest/lookup', (route) =>
+    route.request().postDataJSON().code === 'abcd efgh jkmn' &&
+    route.request().postDataJSON().reference === 'KSK-000007'
       ? route.fulfill({ json: { orders: [guestOrder], requests: [] } })
       : route.fulfill({
           status: 404,
@@ -115,10 +131,14 @@ test('guests track and pay with their code, then add the order to an account', a
         }),
   )
   await page.goto('/#tracking')
-  await page.getByLabel('Tracking code').fill('ZZZZ-ZZZZ-ZZZZ')
+  await page
+    .getByLabel('Order or request reference', { exact: true })
+    .first()
+    .fill('KSK-000007')
+  await page.getByLabel('Guest access code').fill('ZZZZ-ZZZZ-ZZZZ')
   await page.getByRole('button', { name: 'Track order' }).click()
   await expect(page.getByRole('alert')).toContainText('No order matches')
-  await page.getByLabel('Tracking code').fill('abcd efgh jkmn')
+  await page.getByLabel('Guest access code').fill('abcd efgh jkmn')
   await page.getByRole('button', { name: 'Track order' }).click()
   await expect(
     page.getByRole('heading', { name: 'KSK-000007', exact: true }),
