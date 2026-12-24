@@ -1,4 +1,5 @@
 import { CakeMenuManager } from './CakeMenu'
+import { LocalEmailPreview } from './CheckoutFlow'
 import { useEffect, useRef, useState } from 'react'
 import { assetUrl } from './assets'
 import { api, mediaUrl } from './api'
@@ -74,6 +75,7 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
     'Enquiries',
     'Feedback',
     ...(admin ? ['Customers', 'Staff accounts'] : []),
+    ...(admin && store.localEmailPreview ? ['Test emails'] : []),
   ]
   const orders = store.orders.filter(
     (o) =>
@@ -208,6 +210,9 @@ export default function Portal({ role, onWebsite, onLogout, notify }) {
             Records update automatically every 30 seconds and when you return to
             this page.
           </p>
+          {admin && store.localEmailPreview && tab === 'Test emails' && (
+            <LocalEmailPreview notify={notify} />
+          )}
           {tab === 'Overview' && (
             <>
               <div className="stats-grid">

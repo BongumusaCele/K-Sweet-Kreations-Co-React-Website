@@ -189,8 +189,9 @@ export function WebsiteProvider({ children }) {
   // Guests reach their order or quote request with its tracking code. The code travels in a
   // header rather than the URL, and nothing about it is kept in browser storage.
   const track = useCallback(
-    (code) =>
-      api('/website/guest', {
+    (code, reference) =>
+      api(reference ? '/website/guest/lookup' : '/website/guest', {
+        ...(reference ? { method: 'POST', body: { code, reference } } : {}),
         headers: { 'X-Tracking-Code': code },
         quietUnauthorized: true,
       }),
