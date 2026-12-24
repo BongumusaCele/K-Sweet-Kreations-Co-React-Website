@@ -1,4 +1,5 @@
 import { CakeChoices } from './CakeMenu'
+import { CheckoutReview, GuestRecovery } from './CheckoutFlow'
 import { useEffect, useId, useRef, useState } from 'react'
 import { assetUrl } from './assets'
 import { money } from './data'
@@ -464,7 +465,7 @@ function GuestDetails({ user, signIn, action, markRequired = false }) {
     <>
       <p className="guest-note">
         You are {action} as a guest, so no account is needed. You will get a
-        tracking code to follow and pay for your order.{' '}
+        guest access code to follow and pay for your order.{' '}
         <button type="button" className="text-button" onClick={signIn}>
           Have an account? Sign in
         </button>
@@ -482,10 +483,12 @@ function GuestDetails({ user, signIn, action, markRequired = false }) {
   )
 }
 export function Checkout({ cart, setCart, go, onPlaced, signIn }) {
-  const { store, user, act } = useWebsite()
+  const { store, user, act, refresh } = useWebsite()
   const [submissionId] = useState(checkoutSubmission)
   const [date, setDate] = useState(''),
     [time, setTime] = useState('')
+  const [review, setReview] = useState(null),
+    [placing, setPlacing] = useState(false)
   const total = cartTotal(cart, store.products)
   if (user && user.role !== 'Customer')
     return <Empty title="Please use a customer account to place an order" />
@@ -497,92 +500,121 @@ export function Checkout({ cart, setCart, go, onPlaced, signIn }) {
         label="Find a treat"
       />
     )
+  async function confirm() {
+    const f = review.values
+    if (!user && !f.email)
+      throw new Error(
+        'Edit your details and enter an email address before continuing.',
+      )
+    const problem = collectionError(f.date, f.time, false, store.blocked)
+    if (problem) throw new Error(problem)
+    setPlacing(true)
+    try {
+      const result = await act('orders', {
+        submissionId,
+        name: f.name.trim(),
+        phone: f.phone.trim(),
+        ...(user ? {} : { email: f.email.trim().toLowerCase() }),
+        date: f.date,
+        time: f.time,
+        instructions: f.instructions,
+        expectedTotal: Number(review.total.toFixed(2)),
+        items: review.items.map((item) => ({
+          id: item.id,
+          quantity: item.quantity,
+        })),
+      })
+      if (
+        !Number.isInteger(result?.id) ||
+        result.id <= 0 ||
+        (!user && !result.trackingCode)
+      )
+        throw new Error(
+          'The order response could not be confirmed. Your details are kept; retrying will not create another order.',
+        )
+      clearCheckoutSubmission()
+      setCart([])
+      if (result.trackingCode) onPlaced({ kind: 'order', ...result })
+      else go(paymentPath(result.id))
+    } catch (e) {
+      if (e.status === 409) await refresh().catch(() => {})
+      throw e
+    } finally {
+      setPlacing(false)
+    }
+  }
   return (
-    <div className="checkout-layout">
-      <AsyncForm
-        onSubmit={async (f) => {
-          const problem = collectionError(date, time, false, store.blocked)
-          if (problem) throw new Error(problem)
-          const result = await act('orders', {
-            submissionId,
-            name: f.name.trim(),
-            phone: f.phone.trim(),
-            ...(user ? {} : { email: f.email.trim().toLowerCase() }),
-            date,
-            time,
-            instructions: f.instructions,
-            items: cart.map((i) => ({ id: i.id, quantity: i.quantity })),
-          })
-          if (
-            !Number.isInteger(result?.id) ||
-            result.id <= 0 ||
-            (!user && !result.trackingCode)
-          ) {
-            throw new Error(
-              'The order response could not be confirmed. Your details are kept; retrying will not create another order.',
-            )
-          }
-          clearCheckoutSubmission()
-          setCart([])
-          if (result?.trackingCode) {
-            onPlaced({ kind: 'order', ...result })
-            return
-          }
-          go(paymentPath(result.id))
-        }}
-      >
-        <h2>Collection checkout</h2>
-        <GuestDetails user={user} signIn={signIn} action="checking out" />
-        <div className="form-row">
-          <Field
-            label="Full name"
-            name="name"
-            autoComplete="name"
-            defaultValue={user?.name}
-            minLength={2}
-            maxLength={100}
-            required
+    <div className={review ? 'checkout-review-page' : 'checkout-layout'}>
+      <div hidden={!!review}>
+        <AsyncForm
+          onSubmit={async (f) => {
+            const problem = collectionError(date, time, false, store.blocked)
+            if (problem) throw new Error(problem)
+            setReview({
+              values: { ...f, date, time },
+              total,
+              items: cart.map((item) => ({
+                ...item,
+                price: store.products.find((p) => p.id === item.id)?.price || 0,
+              })),
+            })
+          }}
+        >
+          <ol className="checkout-steps" aria-label="Checkout steps">
+            <li aria-current="step">1. Details</li>
+            <li>2. Review</li>
+            <li>3. Payment</li>
+          </ol>
+          <h2>Collection checkout</h2>
+          <GuestDetails user={user} signIn={signIn} action="checking out" />
+          <div className="form-row">
+            <Field
+              label="Full name"
+              name="name"
+              autoComplete="name"
+              defaultValue={user?.name}
+              minLength={2}
+              maxLength={100}
+              required
+            />
+            <Field
+              label="Phone number"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              pattern={phonePattern}
+              defaultValue={user?.phone}
+              maxLength={20}
+              required
+            />
+          </div>
+          <CollectionFields
+            {...{ date, setDate, time, setTime }}
+            blocked={store.blocked}
           />
-          <Field
-            label="Phone number"
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            pattern={phonePattern}
-            defaultValue={user?.phone}
-            maxLength={20}
-            required
-          />
-        </div>
-        <CollectionFields
-          {...{ date, setDate, time, setTime }}
-          blocked={store.blocked}
-        />
-        <label className="field">
-          <span>Special instructions or cake message (optional)</span>
-          <textarea name="instructions" rows="3" maxLength={1000} />
-        </label>
-        <p className="soft-note">
-          Your order is saved before you continue to secure payment with Stitch.
-          If payment is interrupted, return to your saved order to continue.
-          Your collection time is confirmed separately by the bakery.
-        </p>
-        <PolicyLinks />
-        <button className="button dark">
-          Continue to payment · {money(total)}
-        </button>
-      </AsyncForm>
-      <aside className="panel summary">
+          <label className="field">
+            <span>Special instructions or cake message (optional)</span>
+            <textarea name="instructions" rows="3" maxLength={1000} />
+          </label>
+          <p className="soft-note">
+            Review your details and full total before continuing to secure
+            payment. Your collection time is confirmed separately by the bakery.
+          </p>
+          <PolicyLinks />
+          <button className="button dark">Review order · {money(total)}</button>
+        </AsyncForm>
+      </div>
+      <aside className="panel summary" hidden={!!review}>
         <h2>Your sweet selection</h2>
-        {cart.map((i) => (
-          <div key={i.id}>
+        {cart.map((item) => (
+          <div key={item.id}>
             <span>
-              {i.name} × {i.quantity}
+              {item.name} × {item.quantity}
             </span>
             <strong>
               {money(
-                (store.products.find((p) => p.id === i.id)?.price || 0) *
-                  i.quantity,
+                (store.products.find((p) => p.id === item.id)?.price || 0) *
+                  item.quantity,
               )}
             </strong>
           </div>
@@ -591,8 +623,19 @@ export function Checkout({ cart, setCart, go, onPlaced, signIn }) {
           <span>Total</span>
           <strong>{money(total)}</strong>
         </div>
-        <p>Final prices are checked when your order is submitted.</p>
+        <p>
+          Collection only. Prices are checked again when your order is saved.
+        </p>
       </aside>
+      {review && (
+        <CheckoutReview
+          review={review}
+          email={user?.email}
+          onEdit={() => setReview(null)}
+          onConfirm={confirm}
+          busy={placing}
+        />
+      )}
     </div>
   )
 }
@@ -813,7 +856,7 @@ function QuoteList({ requests, respond, notify, go, trackingCode }) {
       {requests.map((q) => (
         <article className="quote-row" key={q.id}>
           <div>
-            <strong>Request {q.id}</strong>
+            <strong>{q.reference || `Request ${q.id}`}</strong>
             <p>{[q.size, q.flavour, q.filling].filter(Boolean).join(' · ')}</p>
             <small>
               {q.date} at {q.time}
@@ -872,6 +915,11 @@ function OrderCard({ order: o, notify, cancel, refreshPayment, trackingCode }) {
         <div>
           <p className="eyebrow">{o.type.toUpperCase()} ORDER</p>
           <h2>{o.reference}</h2>
+          {o.requestId && (
+            <p className="muted">
+              From quote request REQ-{String(o.requestId).padStart(6, '0')}
+            </p>
+          )}
         </div>
         <Badge text={o.status} />
       </div>
@@ -972,7 +1020,7 @@ function OrderCard({ order: o, notify, cancel, refreshPayment, trackingCode }) {
     </article>
   )
 }
-// Guest order tracking. The tracking code opens one guest order or quote request (an accepted quote
+// Guest order tracking. The guest access code opens one guest order or quote request (an accepted quote
 // keeps its request's code). Arriving at #track/CODE loads it straight away, so the private link
 // shown after checkout survives a page reload.
 export function Track({
@@ -1007,8 +1055,8 @@ export function Track({
       active = false
     }
   }, [initialCode, track])
-  async function open(value) {
-    const result = await track(value)
+  async function open(value, reference) {
+    const result = await track(value, reference)
     setCode(value)
     setRecords(result)
     setLoadError('')
@@ -1038,22 +1086,33 @@ export function Track({
   if (!records)
     return (
       <div className="checkout-layout">
-        <AsyncForm onSubmit={(f) => open(f.code.trim())}>
+        <AsyncForm onSubmit={(f) => open(f.code.trim(), f.reference.trim())}>
           <p className="eyebrow">TRACK YOUR ORDER</p>
           <h1>Find your order</h1>
           <p className="muted">
-            Enter the tracking code you received when you placed your order or
-            requested a quote. No account needed.
+            Enter the reference and guest access code from your email or
+            checkout confirmation when you placed your order or requested a
+            quote. No account needed.
           </p>
           <Field
-            label="Tracking code"
+            label="Order or request reference"
+            name="reference"
+            placeholder="KSK-000123 or REQ-000045"
+            autoComplete="off"
+            maxLength={30}
+            pattern="(?:[Kk][Ss][Kk]|[Rr][Ee][Qq])-[0-9]+"
+            title="Enter your KSK order reference or REQ quote request reference."
+            required
+          />
+          <Field
+            label="Guest access code"
             name="code"
             placeholder="XXXX-XXXX-XXXX"
             autoComplete="off"
             spellCheck={false}
             maxLength={20}
             pattern={String.raw`(?:[A-Za-z0-9]{4}[\- ]?){2}[A-Za-z0-9]{4}`}
-            title="Enter your 12-character tracking code, for example XXXX-XXXX-XXXX."
+            title="Enter your 12-character guest access code, for example XXXX-XXXX-XXXX."
             required
           />
           {loadError && <Error text={loadError} />}
@@ -1061,6 +1120,7 @@ export function Track({
         </AsyncForm>
         <aside>
           <RecentPayments go={go} />
+          <GuestRecovery />
           <section className="panel">
             <h2>Ordered with an account?</h2>
             <p>Sign in to see every order and quote in one place.</p>
@@ -1077,7 +1137,8 @@ export function Track({
         </aside>
       </div>
     )
-  const shown = code.toUpperCase()
+  const privateLink = code.startsWith('link.')
+  const shown = privateLink ? 'Private email link' : code.toUpperCase()
   return (
     <>
       <section className="panel tracking-card">
@@ -1094,16 +1155,21 @@ export function Track({
             <p>
               {placed.kind === 'order'
                 ? 'Your order is saved. Continue to secure payment below; an unsuccessful payment will not create another order.'
-                : 'The bakery will review your design and prepare a personal quote, valid for three days. Come back with your tracking code to accept it and pay your deposit.'}
+                : 'The bakery will review your design and prepare a personal quote, valid for three days. Come back with your guest access code to accept it and pay your deposit.'}
             </p>
           </>
         )}
         <div className="tracking-code">
-          <span>Your tracking code</span>
+          <span>
+            {privateLink
+              ? 'Your private order access'
+              : 'Your guest access code'}
+          </span>
           <strong>{shown}</strong>
           <small>
-            Save this code or bookmark this page. Anyone with the code can view
-            and pay for this order, so keep it private.
+            {privateLink
+              ? 'This link expires after 14 days. Keep it private. Request a new link from Track an order if it expires.'
+              : 'Save your reference and guest access code, or bookmark this private page. Keep them private: they provide access to your order.'}
           </small>
         </div>
         {!user && (

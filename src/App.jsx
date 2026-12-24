@@ -157,7 +157,10 @@ export default function App() {
   if (user && role !== 'Customer' && workspace)
     return (
       <>
-        <TestStoreNotice enabled={store.testMode} />
+        <TestStoreNotice
+          enabled={store.testMode}
+          emailPreview={store.emailPreview}
+        />
         <Portal
           store={store}
           role={role}
@@ -202,7 +205,10 @@ export default function App() {
         Made with love. Collected with a smile.{' '}
         <span>Collection only · Lenasia South</span>
       </div>
-      <TestStoreNotice enabled={store.testMode} />
+      <TestStoreNotice
+        enabled={store.testMode}
+        emailPreview={store.emailPreview}
+      />
       <SiteHeader page={page} go={go} count={count} />
       {notice && (
         <div className="notice" role="status">

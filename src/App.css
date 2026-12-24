@@ -322,6 +322,102 @@
   width: 100%;
   border-radius: 12px 100px 12px 12px;
 }
+.checkout-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  color: #806d89;
+  font-size: 12px;
+}
+.checkout-steps [aria-current] {
+  color: #743c87;
+  font-weight: 700;
+}
+.review-details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px 18px;
+  overflow-wrap: anywhere;
+}
+.review-details dt {
+  font-weight: 700;
+}
+.review-details dd {
+  margin: 0;
+}
+.review-total {
+  padding: 16px;
+  background: #f3ebf4;
+  border-radius: 8px;
+}
+.email-preview-frame {
+  width: 100%;
+  height: 65vh;
+  border: 0;
+  background: #fcfafc;
+}
+.payment-methods {
+  border: 0;
+  padding: 0;
+  margin: 24px 0;
+  min-width: 0;
+}
+.payment-methods legend {
+  font-size: 20px;
+  font-weight: 600;
+}
+.payment-method {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #e5d9e9;
+  padding: 16px;
+  margin-top: 12px;
+  border-radius: 12px;
+  cursor: pointer;
+  background: #fff;
+}
+.payment-method.selected {
+  border-color: #9854a6;
+  background: #f7eff9;
+  box-shadow: 0 0 0 1px #9854a6;
+}
+.payment-method input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: #92529e;
+}
+.payment-method-copy {
+  flex: 1;
+  min-width: 0;
+}
+.payment-method-copy small {
+  display: block;
+  margin-top: 5px;
+  color: #786482;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.payment-brand-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 110px;
+}
+.payment-brand-icons img {
+  width: 46px;
+  height: 28px;
+  object-fit: contain;
+}
+.payment-methods:disabled .payment-method {
+  cursor: default;
+  opacity: 0.8;
+}
 .custom-section p:not(.eyebrow) {
   font-size: 13px;
   color: #786482;
@@ -2533,4 +2629,15 @@ footer .social-links a:hover {
   text-align: center;
   font-size: 12px;
   line-height: 1.7;
+}
+
+[hidden] {
+  display: none !important;
+}
+.checkout-review-page {
+  max-width: 900px;
+  margin-inline: auto;
+}
+.checkout-review h2 {
+  scroll-margin-top: 24px;
 }

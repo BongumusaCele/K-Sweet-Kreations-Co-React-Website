@@ -31,6 +31,7 @@ async function setup(page) {
     paid: false,
     expired: false,
     failCreate: false,
+    method: null,
   }
   await page.route('**/api/stitch/availability', (route) =>
     route.fulfill({ json: { enabled: true, testMode: true } }),
@@ -44,6 +45,7 @@ async function setup(page) {
   )
   await page.route('**/api/stitch/orders/55/checkout', (route) => {
     state.creates++
+    state.method = route.request().postDataJSON()?.method
     if (state.failCreate)
       return route.fulfill({
         status: 504,
@@ -109,6 +111,8 @@ test('same-tab checkout returns to a verified deposit receipt without exposing c
 }) => {
   const state = await setup(page)
   await page.goto(`/#${path}/start`)
+  expect(state.creates).toBe(0)
+  await page.getByRole('button', { name: 'Pay now', exact: true }).click()
   await expect(page).toHaveURL(hosted)
   expect(state.creates).toBe(1)
   state.paid = true
@@ -140,6 +144,7 @@ test('unpaid return preserves the order and resumes the same checkout; expired l
 }) => {
   const state = await setup(page)
   await page.goto(`/#${path}/start`)
+  await page.getByRole('button', { name: 'Pay now', exact: true }).click()
   await expect(page).toHaveURL(hosted)
   await page.getByRole('button', { name: 'Return to bakery' }).click()
   await expect(
@@ -170,6 +175,7 @@ test('checkout creation failure retains the order and offers recovery instead of
   const state = await setup(page)
   state.failCreate = true
   await page.goto(`/#${path}/start`)
+  await page.getByRole('button', { name: 'Pay now', exact: true }).click()
   await expect(page.getByRole('alert')).toContainText('timed out')
   await expect(
     page.getByRole('heading', { name: 'Your order is saved' }),
@@ -191,6 +197,7 @@ test('browser Back from checkout does not bounce back or create another attempt'
   const state = await setup(page)
   await page.goto(`/#track/${code}`)
   await page.getByRole('link', { name: 'Pay now', exact: true }).click()
+  await page.getByRole('button', { name: 'Pay now', exact: true }).click()
   await expect(page).toHaveURL(hosted)
   await page.goBack()
   await expect(
@@ -234,4 +241,30 @@ test('a cancelled order cannot start another payment', async ({ page }) => {
     page.getByRole('button', { name: 'Pay now', exact: true }),
   ).toHaveCount(0)
   expect(state.creates).toBe(0)
+})
+
+test('payment choices show brand icons and the chosen wallet is sent only after Pay now', async ({
+  page,
+}) => {
+  const state = await setup(page)
+  await page.route('**/api/stitch/availability', (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        testMode: true,
+        methods: ['CARD', 'APPLE_PAY', 'GOOGLE_PAY'],
+      },
+    }),
+  )
+  await page.goto(`/#${path}/start`)
+  await expect(
+    page.getByRole('group', { name: 'Choose how to pay' }),
+  ).toBeVisible()
+  expect(state.creates).toBe(0)
+  await page.getByRole('radio', { name: /Google Pay/ }).check()
+  await expect(page.locator('img[src$="googlepay.svg"]')).toBeVisible()
+  await page.getByRole('button', { name: 'Pay now', exact: true }).click()
+  await expect(page).toHaveURL(hosted)
+  expect(state.method).toBe('GOOGLE_PAY')
+  expect(state.creates).toBe(1)
 })
